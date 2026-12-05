@@ -1,8 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart' as dart_crypto;
-import 'package:encrypt/encrypt.dart' as encrypt;
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
@@ -71,12 +69,10 @@ class ApiService {
   }
 
   Future<LoginResult?> login(String email, String password) async {
-    final encryptedPassword = _encryptPassword(password, '16bit secret key');
-
     final uri = Uri.parse('$_baseUrl/auth/login');
     final body = jsonEncode(<String, dynamic>{
       'email': email,
-      'password': encryptedPassword,
+      'password': password,
     });
 
     final response = await http.post(
@@ -105,46 +101,10 @@ class ApiService {
     return null;
   }
 
-  String _encryptPassword(String data, String key) {
-    final keyBytes = _zeroPaddedKey(key, 16);
-
-    final sha = dart_crypto.sha256.convert(utf8.encode(key));
-    final ivHex =
-        sha.bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-    final ivUtf8 = utf8.encode(ivHex);
-    final ivBytes = Uint8List.fromList(ivUtf8.sublist(0, 16));
-
-    final aesKey = encrypt.Key(keyBytes);
-    final iv = encrypt.IV(ivBytes);
-    final encrypter = encrypt.Encrypter(
-      encrypt.AES(aesKey, mode: encrypt.AESMode.cbc),
-    );
-
-    final encrypted = encrypter.encrypt(data, iv: iv);
-    final result = encrypted.base64;
-
-    return result;
-  }
-
   static int _coinInt(dynamic v) {
     if (v is int) return v;
     if (v is num) return v.toInt();
     return int.tryParse(v?.toString() ?? '') ?? 0;
-  }
-
-  Uint8List _zeroPaddedKey(String key, int length) {
-    final keyBytes = utf8.encode(key);
-    if (keyBytes.length == length) {
-      return Uint8List.fromList(keyBytes);
-    }
-    if (keyBytes.length > length) {
-      return Uint8List.fromList(keyBytes.sublist(0, length));
-    }
-    final result = Uint8List(length);
-    for (var i = 0; i < keyBytes.length; i++) {
-      result[i] = keyBytes[i];
-    }
-    return result;
   }
 
   Future<UserModel> getUserInfo() async {
@@ -1447,15 +1407,6 @@ class ApiService {
   Future<String> register(Map<String, dynamic> data) async {
     final uri = Uri.parse('$_baseUrl/auth/register');
 
-    // 加密密码
-    if (data['password'] != null) {
-      data['password'] = _encryptPassword(data['password'], '16bit secret key');
-    }
-    if (data['password2'] != null) {
-      data['password2'] =
-          _encryptPassword(data['password2'], '16bit secret key');
-    }
-
     final body = jsonEncode(data);
 
     try {
@@ -1485,13 +1436,10 @@ class ApiService {
       String email, String password, String password2, String valiCode) async {
     final uri = Uri.parse('$_baseUrl/auth/modifyPassword');
 
-    final encryptedPassword = _encryptPassword(password, '16bit secret key');
-    final encryptedPassword2 = _encryptPassword(password2, '16bit secret key');
-
     final body = jsonEncode(<String, dynamic>{
       'email': email,
-      'password': encryptedPassword,
-      'password2': encryptedPassword2,
+      'password': password,
+      'password2': password2,
       'valiCode': valiCode,
     });
 
