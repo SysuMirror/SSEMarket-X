@@ -61,8 +61,12 @@ class _MyPageState extends State<MyPage> {
     try {
       final info = await PackageInfo.fromPlatform();
       if (!mounted) return;
+      final build = AppUpdateService.normalizeBuildNumber(
+        info.buildNumber,
+        platformKey: AppUpdateService.currentPlatformKey(),
+      );
       setState(() {
-        _appVersionLabel = '${info.version}+${info.buildNumber}';
+        _appVersionLabel = '${info.version}+$build';
       });
     } catch (_) {}
   }

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:sse_market_x/core/models/app_release_model.dart';
 import 'package:sse_market_x/core/services/app_update_service.dart';
 
@@ -14,6 +15,63 @@ void main() {
       expect(AppUpdateService.isNewer('0.6.7', 19, '0.6.7', 18), isTrue);
       expect(AppUpdateService.isNewer('0.6.7', 18, '0.6.7', 18), isFalse);
       expect(AppUpdateService.isNewer('0.6.7', 17, '0.6.7', 18), isFalse);
+    });
+  });
+
+  group('AppUpdateService.normalizeBuildNumber', () {
+    test('Android 的 split-per-abi versionCode 还原为构建号', () {
+      expect(
+        AppUpdateService.normalizeBuildNumber('2019', platformKey: 'android'),
+        '19',
+      );
+      expect(
+        AppUpdateService.normalizeBuildNumber('1019', platformKey: 'android'),
+        '19',
+      );
+      expect(
+        AppUpdateService.normalizeBuildNumber('19', platformKey: 'android'),
+        '19',
+      );
+    });
+
+    test('其他平台与非数字保持原样', () {
+      expect(
+        AppUpdateService.normalizeBuildNumber('2019', platformKey: 'windows'),
+        '2019',
+      );
+      expect(
+        AppUpdateService.normalizeBuildNumber('abc', platformKey: 'android'),
+        'abc',
+      );
+    });
+  });
+
+  group('AppUpdateCheck', () {
+    AppUpdateCheck androidCheck(String version, String build, int latestBuild) {
+      return AppUpdateCheck(
+        current: PackageInfo(
+          appName: '集市',
+          packageName: 'com.susse.market',
+          version: version,
+          buildNumber: build,
+        ),
+        platformKey: 'android',
+        latest: AppReleasePlatform(
+          version: '0.6.8',
+          build: latestBuild,
+          url: 'https://x/a.apk',
+        ),
+      );
+    }
+
+    test('已安装 split-per-abi 包：版本显示为真实构建号', () {
+      expect(androidCheck('0.6.8', '2019', 20).currentLabel, '0.6.8+19');
+    });
+
+    test('同版本只升构建号时也能发现更新', () {
+      expect(androidCheck('0.6.8', '2019', 20).hasUpdate, isTrue);
+      expect(androidCheck('0.6.8', '2019', 19).hasUpdate, isFalse);
+      expect(androidCheck('0.6.8', '2019', 18).hasUpdate, isFalse);
     });
   });
 

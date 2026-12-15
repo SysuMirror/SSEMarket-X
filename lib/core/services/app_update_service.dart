@@ -22,7 +22,13 @@ class AppUpdateCheck {
     this.publishedAt = '',
   });
 
-  String get currentLabel => '${current.version}+${current.buildNumber}';
+  /// 与 manifest 的 `build` 同口径的本机构建号。
+  String get buildLabel => AppUpdateService.normalizeBuildNumber(
+        current.buildNumber,
+        platformKey: platformKey,
+      );
+
+  String get currentLabel => '${current.version}+$buildLabel';
 
   /// 当前系统是否有对应的安装包（iOS / macOS / 鸿蒙 NEXT 等可能还没发布）。
   bool get platformSupported => latest != null;
@@ -34,7 +40,7 @@ class AppUpdateCheck {
       latest.version,
       latest.build,
       current.version,
-      int.tryParse(current.buildNumber) ?? 0,
+      int.tryParse(buildLabel) ?? 0,
     );
   }
 }
@@ -89,6 +95,20 @@ class AppUpdateService {
       if (av != bv) return av > bv;
     }
     return candidateBuild > currentBuild;
+  }
+
+  /// 把本机的构建号还原成和 manifest 的 `build` 同一个口径。
+  ///
+  /// Android 用 `flutter build apk --split-per-abi` 打包时，Flutter 会把 versionCode 改写成
+  /// `ABI 编码 * 1000 + 构建号`（arm64-v8a 是 2xxx），package_info_plus 读到的就是它。
+  /// 所以约定构建号小于 1000，超过 1000 的按这个规则取余。
+  static String normalizeBuildNumber(String buildNumber,
+      {required String? platformKey}) {
+    final raw = int.tryParse(buildNumber);
+    if (raw == null || platformKey != 'android' || raw < 1000) {
+      return buildNumber;
+    }
+    return '${raw % 1000}';
   }
 
   Future<AppUpdateCheck> check(ApiService api) async {
