@@ -4,6 +4,8 @@ import 'package:sse_market_x/core/models/post_model.dart';
 import 'package:sse_market_x/core/utils/level_utils.dart';
 import 'package:sse_market_x/core/utils/time_utils.dart';
 import 'package:sse_market_x/core/services/media_cache_service.dart';
+import 'package:sse_market_x/core/skins/skin_service.dart';
+import 'package:sse_market_x/shared/components/badges/worn_badge_image.dart';
 import 'package:sse_market_x/shared/components/media/cached_image.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
 
@@ -90,10 +92,14 @@ class _PostCardState extends State<PostCard> {
 
   @override
   Widget build(BuildContext context) {
+    final skin = SkinService();
+    final cardColor = skin.hasBackgroundEnabled
+        ? context.surfaceColor.withOpacity(skin.postCardOpacity)
+        : context.surfaceColor;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: context.surfaceColor,
+        color: cardColor,
         borderRadius: BorderRadius.circular(12),
       ),
       child: InkWell(
@@ -115,6 +121,7 @@ class _PostCardState extends State<PostCard> {
                 const SizedBox(height: 12),
               ],
               _buildContent(),
+              if (!widget.isDense) _buildHotComment(),
               const SizedBox(height: 12),
               _buildActionBar(),
             ],
@@ -161,6 +168,10 @@ class _PostCardState extends State<PostCard> {
                         color: LevelUtils.getLevelColor(widget.post.userScore),
                       ),
                     ),
+                  ],
+                  if (widget.post.authorId > 0) ...[
+                    const SizedBox(width: 4),
+                    WornBadgeImage(userId: widget.post.authorId),
                   ],
                 ],
               ),
@@ -305,6 +316,19 @@ class _PostCardState extends State<PostCard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (widget.post.isPinned || widget.post.isPrivate) ...[
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              if (widget.post.isPinned)
+                _buildStateBadge(Icons.push_pin, '置顶'),
+              if (widget.post.isPrivate)
+                _buildStateBadge(Icons.lock_outline, '仅自己可见'),
+            ],
+          ),
+          const SizedBox(height: 6),
+        ],
         if (widget.post.title.isNotEmpty) ...[
           Text(
             widget.post.title,
@@ -354,6 +378,149 @@ class _PostCardState extends State<PostCard> {
           ),
         ],
       ],
+    );
+  }
+
+  static final RegExp _mdImageRe =
+      RegExp(r'!\[[^\]]*?\]\(\s*([^)]+?)\s*\)', dotAll: true);
+
+  /// 热门评论纯文本摘要：去掉 markdown 图片语法，最多 50 字。
+  String _hotCommentExcerpt(String content) {
+    final cleaned = content.replaceAll(_mdImageRe, '').trim();
+    if (cleaned.length <= 50) return cleaned;
+    return '${cleaned.substring(0, 50)}…';
+  }
+
+  /// 热门评论内嵌图片（最多 3 张，避免卡片过高）。
+  List<String> _hotCommentImages(String content) {
+    final imgs = <String>[];
+    for (final m in _mdImageRe.allMatches(content)) {
+      final url = (m.group(1) ?? '').replaceAll(RegExp(r'\s+'), '');
+      if (url.isNotEmpty) imgs.add(url);
+      if (imgs.length >= 3) break;
+    }
+    return imgs;
+  }
+
+  /// 热门评论预览块（对齐 web PostCard `post-card__hot-comment`）。
+  Widget _buildHotComment() {
+    final hc = widget.post.hotComment;
+    if (hc == null) return const SizedBox.shrink();
+    final excerpt = _hotCommentExcerpt(hc.content);
+    final images = _hotCommentImages(hc.content);
+    if (excerpt.isEmpty && images.isEmpty) return const SizedBox.shrink();
+    final name = hc.userName.isNotEmpty ? hc.userName : '匿名用户';
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: context.backgroundColor,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (images.isNotEmpty) ...[
+              Row(
+                children: [
+                  for (final url in images) ...[
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: CachedImage(
+                        imageUrl: url,
+                        width: 56,
+                        height: 56,
+                        fit: BoxFit.cover,
+                        category: CacheCategory.post,
+                        errorWidget: Container(
+                          width: 56,
+                          height: 56,
+                          color: context.dividerColor.withOpacity(0.3),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 6),
+            ],
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '$name：',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: context.textSecondaryColor,
+                          ),
+                        ),
+                        TextSpan(
+                          text: excerpt,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: context.textSecondaryColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (hc.likeNum > 0) ...[
+                  const SizedBox(width: 8),
+                  Icon(
+                    Icons.favorite_border,
+                    size: 11,
+                    color: context.textTertiaryColor,
+                  ),
+                  const SizedBox(width: 2),
+                  Text(
+                    '${hc.likeNum}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: context.textTertiaryColor,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStateBadge(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 11, color: AppColors.primary),
+          const SizedBox(width: 3),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: AppColors.primary,
+            ),
+          ),
+        ],
+      ),
     );
   }
 

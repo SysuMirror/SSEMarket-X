@@ -23,23 +23,23 @@ class SkinBackground extends StatelessWidget {
         final dark = Theme.of(context).brightness == Brightness.dark;
         final wide = MediaQuery.sizeOf(context).width >= 600;
         final asset = skin.backgroundAsset(wide: wide);
-        final customUrl = skin.customBackgroundUrl;
+        final networkUrl = skin.networkBackgroundUrl(wide: wide);
         final baseColor = dark ? const Color(0xFF0F172A) : AppColors.background;
-        final hasImage = asset != null || customUrl != null;
+        final hasImage = asset != null || networkUrl != null;
 
         return Stack(
           fit: StackFit.expand,
           children: [
             ColoredBox(color: baseColor),
-            if (asset != null)
-              Image.asset(
-                asset,
+            if (networkUrl != null)
+              Image.network(
+                networkUrl,
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => const SizedBox.shrink(),
               )
-            else if (customUrl != null)
-              Image.network(
-                customUrl,
+            else if (asset != null)
+              Image.asset(
+                asset,
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => const SizedBox.shrink(),
               ),

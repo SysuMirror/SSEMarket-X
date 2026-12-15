@@ -1,5 +1,63 @@
+/// 浏览列表里的热门评论预览（对应后端 `hotComment` 字段）。
+class HotCommentModel {
+  final int id;
+  final int userId;
+  final String userName;
+  final String userAvatar;
+  final String userIdentity;
+  final String userTitle;
+  final int userScore;
+  final String content;
+  final int likeNum;
+  final String createdAt;
+
+  const HotCommentModel({
+    this.id = 0,
+    this.userId = 0,
+    this.userName = '',
+    this.userAvatar = '',
+    this.userIdentity = '',
+    this.userTitle = '',
+    this.userScore = 0,
+    this.content = '',
+    this.likeNum = 0,
+    this.createdAt = '',
+  });
+
+  factory HotCommentModel.fromDynamic(dynamic raw) {
+    if (raw is! Map) return const HotCommentModel();
+    final map = raw.cast<String, dynamic>();
+    int readInt(String key) {
+      final v = map[key];
+      if (v is int) return v;
+      if (v is num) return v.toInt();
+      if (v is String) return int.tryParse(v) ?? 0;
+      return 0;
+    }
+
+    String readStr(String key) {
+      final v = map[key];
+      return v is String ? v : '';
+    }
+
+    return HotCommentModel(
+      id: readInt('id'),
+      userId: readInt('userID'),
+      userName: readStr('userName'),
+      userAvatar: readStr('userAvatar'),
+      userIdentity: readStr('userIdentity'),
+      userTitle: readStr('userTitle'),
+      userScore: readInt('userScore'),
+      content: readStr('content'),
+      likeNum: readInt('likeNum'),
+      createdAt: readStr('createdAt'),
+    );
+  }
+}
+
 class PostModel {
   final int id;
+  final int authorId;
   final String title;
   final String content;
   final String partition;
@@ -21,9 +79,15 @@ class PostModel {
   final int heat; // 热度值，用于热榜排名
   final int coinCount; // 内容收到的币数
   final int myCoins; // 我投在这个内容上的币数（0-2）
+  final HotCommentModel? hotComment; // 热门评论预览（列表接口返回）
+  final bool isPrivate; // 仅自己可见
+  final bool isPinned; // 当前是否置顶态
+  final bool isOwner; // 当前登录用户是否作者
+  final bool isLottery; // 是否抽奖帖
 
   const PostModel({
     required this.id,
+    this.authorId = 0,
     required this.title,
     required this.content,
     required this.partition,
@@ -45,12 +109,17 @@ class PostModel {
     this.heat = 0,
     this.coinCount = 0,
     this.myCoins = 0,
+    this.hotComment,
+    this.isPrivate = false,
+    this.isPinned = false,
+    this.isOwner = false,
+    this.isLottery = false,
   });
 
-  /// 复制并修改点赞状态
-  PostModel copyWithLike({required bool isLiked, required int likeCount}) {
+  PostModel copyWithPrivacy(bool isPrivate) {
     return PostModel(
       id: id,
+      authorId: authorId,
       title: title,
       content: content,
       partition: partition,
@@ -72,6 +141,78 @@ class PostModel {
       heat: heat,
       coinCount: coinCount,
       myCoins: myCoins,
+      hotComment: hotComment,
+      isPrivate: isPrivate,
+      isPinned: isPinned,
+      isOwner: isOwner,
+      isLottery: isLottery,
+    );
+  }
+
+  PostModel copyWithPinned(bool isPinned) {
+    return PostModel(
+      id: id,
+      authorId: authorId,
+      title: title,
+      content: content,
+      partition: partition,
+      authorName: authorName,
+      authorAvatar: authorAvatar,
+      authorPhone: authorPhone,
+      createdAt: createdAt,
+      likeCount: likeCount,
+      commentCount: commentCount,
+      saveCount: saveCount,
+      viewCount: viewCount,
+      userScore: userScore,
+      userIdentity: userIdentity,
+      isLiked: isLiked,
+      isSaved: isSaved,
+      rating: rating,
+      stars: stars,
+      userRating: userRating,
+      heat: heat,
+      coinCount: coinCount,
+      myCoins: myCoins,
+      hotComment: hotComment,
+      isPrivate: isPrivate,
+      isPinned: isPinned,
+      isOwner: isOwner,
+      isLottery: isLottery,
+    );
+  }
+
+  /// 复制并修改点赞状态
+  PostModel copyWithLike({required bool isLiked, required int likeCount}) {
+    return PostModel(
+      id: id,
+      authorId: authorId,
+      title: title,
+      content: content,
+      partition: partition,
+      authorName: authorName,
+      authorAvatar: authorAvatar,
+      authorPhone: authorPhone,
+      createdAt: createdAt,
+      likeCount: likeCount,
+      commentCount: commentCount,
+      saveCount: saveCount,
+      viewCount: viewCount,
+      userScore: userScore,
+      userIdentity: userIdentity,
+      isLiked: isLiked,
+      isSaved: isSaved,
+      rating: rating,
+      stars: stars,
+      userRating: userRating,
+      heat: heat,
+      coinCount: coinCount,
+      myCoins: myCoins,
+      hotComment: hotComment,
+      isPrivate: isPrivate,
+      isPinned: isPinned,
+      isOwner: isOwner,
+      isLottery: isLottery,
     );
   }
 
@@ -106,6 +247,7 @@ class PostModel {
   Map<String, dynamic> toJson() {
     return {
       'PostID': id,
+      'UserID': authorId,
       'Title': title,
       'Content': content,
       'Partition': partition,
@@ -194,6 +336,7 @@ class PostModel {
 
     return PostModel(
       id: _readInt(['PostID', 'postID', 'id', 'ratingPostID', 'RatingPostID']),
+      authorId: _readInt(['UserID', 'userID', 'userId', 'UserId']),
       title: _readString(['Title', 'title']),
       content: _readString(['Content', 'content']),
       partition: _readString(
@@ -234,6 +377,18 @@ class PostModel {
       heat: _readInt(['Heat', 'heat']),
       coinCount: _readInt(['Coin', 'coin', 'CoinNum', 'coinNum']),
       myCoins: _readInt(['MyCoins', 'myCoins']),
+      hotComment: _readHotComment(map),
+      isPrivate: _readBool(['IsPrivate', 'isPrivate']),
+      isPinned: _readBool(['isPinned', 'IsPinned']),
+      isOwner: _readBool(['isOwner', 'IsOwner']),
+      isLottery: _readBool(['IsLottery', 'isLottery']),
     );
+  }
+
+  static HotCommentModel? _readHotComment(Map<String, dynamic> map) {
+    final dynamic raw = map['hotComment'] ?? map['HotComment'];
+    if (raw is! Map) return null;
+    final hc = HotCommentModel.fromDynamic(raw);
+    return hc.content.isNotEmpty ? hc : null;
   }
 }

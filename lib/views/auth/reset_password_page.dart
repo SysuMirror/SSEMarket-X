@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:sse_market_x/core/api/api_service.dart';
 import 'package:sse_market_x/shared/components/layout/auth_desktop_layout.dart';
 import 'package:sse_market_x/shared/components/loading/loading_indicator.dart';
@@ -26,6 +27,8 @@ class ResetPasswordPage extends StatefulWidget {
 class _ResetPasswordPageState extends State<ResetPasswordPage> {
   int _currentStep = 1;
   bool _isLoading = false;
+  bool _ssoLoading = true;
+  String _ssoMode = 'disabled';
 
   // Step 1
   final TextEditingController _emailController = TextEditingController();
@@ -47,6 +50,24 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
     super.initState();
     if (widget.initialEmail != null) {
       _emailController.text = widget.initialEmail!;
+    }
+    _loadSsoMode();
+  }
+
+  Future<void> _loadSsoMode() async {
+    final info = await widget.apiService.getSsoMode();
+    if (!mounted) return;
+    setState(() {
+      _ssoMode = info?.mode ?? 'disabled';
+      _ssoLoading = false;
+    });
+  }
+
+  Future<void> _openSsoReset() async {
+    final uri = Uri.parse('https://sso.ssemarket.cn/reset-password');
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && mounted) {
+      _showMessage('无法打开浏览器，请手动访问 sso.ssemarket.cn 重置密码');
     }
   }
 
@@ -203,6 +224,12 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_ssoLoading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_ssoMode != 'disabled') {
+      return _buildSsoManagedView();
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth >= 800) {
@@ -213,6 +240,66 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
         }
         return _buildMobileLayout();
       },
+    );
+  }
+
+  /// 统一身份模式下密码由 UniSSO 管理，本地改密会造成两边密码不一致。
+  Widget _buildSsoManagedView() {
+    return Scaffold(
+      backgroundColor: context.backgroundColor,
+      appBar: AppBar(
+        backgroundColor: context.surfaceColor,
+        elevation: 0,
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back, color: context.textPrimaryColor),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: Text(
+          '重置密码',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: context.textPrimaryColor,
+          ),
+        ),
+        centerTitle: false,
+        titleSpacing: 0,
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.lock_reset, size: 56, color: AppColors.primary),
+              const SizedBox(height: 16),
+              Text(
+                '统一身份密码管理',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: context.textPrimaryColor,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '当前为统一身份模式，密码由 UniSSO 管理，请在 UniSSO 完成密码重置。',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: context.textSecondaryColor,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: _openSsoReset,
+                child: const Text('前往统一身份重置密码'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

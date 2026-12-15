@@ -5,6 +5,7 @@ import 'package:sse_market_x/core/utils/level_utils.dart';
 import 'package:sse_market_x/core/utils/time_utils.dart';
 import 'package:sse_market_x/shared/components/markdown/latex_markdown.dart';
 import 'package:sse_market_x/core/services/media_cache_service.dart';
+import 'package:sse_market_x/shared/components/badges/worn_badge_image.dart';
 import 'package:sse_market_x/shared/components/media/cached_image.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
 
@@ -272,6 +273,10 @@ class _CommentCardState extends State<CommentCard> {
                   color: LevelUtils.getLevelColor(widget.comment.authorScore),
                 ),
               ),
+            ],
+            if (widget.comment.authorId > 0) ...[
+              const SizedBox(width: 3),
+              WornBadgeImage(userId: widget.comment.authorId, size: 14),
             ],
           ],
         ),
@@ -541,6 +546,8 @@ class _CommentCardState extends State<CommentCard> {
                   color: LevelUtils.getLevelColor(subComment.authorScore),
                 ),
               ),
+            if (subComment.authorId > 0)
+              WornBadgeImage(userId: subComment.authorId, size: 13),
             Text(
               '回复',
               style: TextStyle(

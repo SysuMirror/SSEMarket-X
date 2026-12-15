@@ -9,6 +9,8 @@ class UserModel {
   final String intro;
   final String customTitle;
   final bool emailPush;
+  final String profileBannerUrl;
+  final int profileBannerOpacity;
 
   const UserModel({
     required this.userId,
@@ -21,6 +23,8 @@ class UserModel {
     required this.intro,
     this.customTitle = '',
     this.emailPush = false,
+    this.profileBannerUrl = '',
+    this.profileBannerOpacity = 100,
   });
 
   factory UserModel.empty() {
@@ -35,6 +39,8 @@ class UserModel {
       intro: '',
       customTitle: '',
       emailPush: false,
+      profileBannerUrl: '',
+      profileBannerOpacity: 100,
     );
   }
 
@@ -86,6 +92,10 @@ class UserModel {
       intro: _readString(['intro', 'Intro']),
       customTitle: _readString(['customTitle', 'custom_title', 'CustomTitle']),
       emailPush: _readBool(['emailpush', 'emailPush', 'EmailPush']),
+      profileBannerUrl: _readString(
+          ['profileBannerUrl', 'ProfileBannerUrl', 'profile_banner_url']),
+      profileBannerOpacity: _readInt(
+          ['profileBannerOpacity', 'ProfileBannerOpacity', 'profile_banner_opacity']),
     );
   }
 
@@ -100,6 +110,8 @@ class UserModel {
     String? intro,
     String? customTitle,
     bool? emailPush,
+    String? profileBannerUrl,
+    int? profileBannerOpacity,
   }) {
     return UserModel(
       userId: userId ?? this.userId,
@@ -112,6 +124,8 @@ class UserModel {
       intro: intro ?? this.intro,
       customTitle: customTitle ?? this.customTitle,
       emailPush: emailPush ?? this.emailPush,
+      profileBannerUrl: profileBannerUrl ?? this.profileBannerUrl,
+      profileBannerOpacity: profileBannerOpacity ?? this.profileBannerOpacity,
     );
   }
 

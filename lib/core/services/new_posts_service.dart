@@ -160,7 +160,7 @@ class NewPostsService {
 
     _checking = true;
     try {
-      final posts = await api.getPosts(
+      final feed = await api.getPostsFeed(
         GetPostsParams(
           limit: 20,
           offset: 0,
@@ -171,6 +171,12 @@ class NewPostsService {
           tag: '',
         ),
       );
+      // 「为你推荐」生效时内容会轮换，不做新帖提醒（对齐 web newPostsStore）。
+      if (feed.isRecommend) {
+        _cachedIds = <int>[];
+        return;
+      }
+      final posts = feed.posts;
       final currentIds = posts.map((PostModel p) => p.id).toList();
       if (_cachedIds.isEmpty) {
         // 首次加载只建立基线。

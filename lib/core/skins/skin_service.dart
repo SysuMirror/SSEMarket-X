@@ -24,6 +24,7 @@ class SkinService extends ChangeNotifier {
 
   ThemeEvent? _event;
   ThemeSettings _prefs = const ThemeSettings();
+  ActiveCustomSkin? _customSkin;
   bool _ready = false;
   bool _loading = false;
   bool _saving = false;
@@ -68,9 +69,34 @@ class SkinService extends ChangeNotifier {
 
   bool get skinActive => activeSkin != null;
 
+  /// 当前生效的用户自定义皮肤（皮肤库中的一套双图皮肤）。
+  ActiveCustomSkin? get activeCustomSkin =>
+      _prefs.customSkinId > 0 ? _customSkin : null;
+
+  bool get customSkinActive => activeCustomSkin != null;
+
+  /// 帖子卡片不透明度（0-1，仅在全站背景开启时生效）。
+  double get postCardOpacity =>
+      (_prefs.postCardOpacity.clamp(30, 100)) / 100.0;
+
+  /// 直接写入服务端解析好的当前自定义皮肤（皮肤库应用/刷新时用）。
+  void setActiveCustomSkin(ActiveCustomSkin? skin) {
+    _customSkin = skin;
+    notifyListeners();
+  }
+
+  /// 当前应展示的网络背景（自定义皮肤优先，其次用户自定义背景图）。
+  String? networkBackgroundUrl({required bool wide}) {
+    if (!_prefs.backgroundEnabled) return null;
+    final cs = activeCustomSkin;
+    if (cs != null) return wide ? cs.desktopUrl : cs.mobileUrl;
+    return customBackgroundUrl;
+  }
+
   /// 是否有可见背景（皮肤内置或合法自定义 URL），用于页面透明化。
   bool get hasBackgroundEnabled {
     if (!_prefs.backgroundEnabled) return false;
+    if (activeCustomSkin != null) return true;
     if (_prefs.backgroundSource == 'custom') {
       final url = _prefs.customBackgroundUrl.trim();
       return url.startsWith('https://') || url.startsWith('http://');
@@ -153,6 +179,10 @@ class SkinService extends ChangeNotifier {
             _prefs = ThemeSettings.fromDynamic(rawSettings);
             await _persistPrefs();
           }
+          final rawCustomSkin = data['customSkin'];
+          _customSkin = rawCustomSkin == null
+              ? null
+              : ActiveCustomSkin.tryParse(rawCustomSkin);
         }
       }
     } catch (e) {
@@ -230,6 +260,13 @@ class SkinService extends ChangeNotifier {
         await _persistPrefs();
       }
       notifyListeners();
+      // 取消选择自定义皮肤后清掉已解析的皮肤；新选中的皮肤由服务端解析。
+      if (_prefs.customSkinId <= 0) {
+        _customSkin = null;
+        notifyListeners();
+      } else if (_customSkin == null || _customSkin!.skinID != _prefs.customSkinId) {
+        unawaited(refresh());
+      }
       return (ok: true, msg: '已保存');
     } catch (e) {
       _prefs = previous;

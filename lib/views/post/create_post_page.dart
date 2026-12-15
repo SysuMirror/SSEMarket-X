@@ -7,6 +7,7 @@ import 'package:sse_market_x/core/api/api_service.dart';
 import 'package:sse_market_x/core/models/user_model.dart';
 import 'package:sse_market_x/core/models/music_model.dart';
 import 'package:sse_market_x/core/models/staff_alias_model.dart';
+import 'package:sse_market_x/core/models/lottery_model.dart';
 import 'package:sse_market_x/core/services/storage_service.dart';
 import 'package:sse_market_x/views/post/markdown_help_page.dart';
 import 'package:sse_market_x/shared/components/cards/post_preview_card.dart';
@@ -54,6 +55,18 @@ class _CreatePostPageState extends State<CreatePostPage> {
   String _selectedPartition = '主页';
   Timer? _debounce;
   bool _draftLoaded = false;
+
+  // 发帖选项（对齐 web PostView）
+  bool _isPrivate = false;
+  bool _postPinned = false;
+
+  // 抽奖帖配置
+  String _postKind = 'normal'; // normal | lottery
+  String _lotteryMode = 'random'; // random | wish
+  DateTime? _lotteryDrawAt;
+  final List<_LotteryPrizeDraft> _lotteryPrizes = <_LotteryPrizeDraft>[
+    _LotteryPrizeDraft(),
+  ];
 
   // 打分帖子：新版 /auth/rating/post/create 需要 categoryID
   List<Map<String, dynamic>> _ratingCategories = [];
@@ -144,6 +157,9 @@ class _CreatePostPageState extends State<CreatePostPage> {
     _contentController.removeListener(_onTextChanged);
     _titleController.dispose();
     _contentController.dispose();
+    for (final p in _lotteryPrizes) {
+      p.dispose();
+    }
     _debounce?.cancel();
     super.dispose();
   }
@@ -350,6 +366,16 @@ class _CreatePostPageState extends State<CreatePostPage> {
       return;
     }
 
+    final apiPartition = _displayToApiPartition[_selectedPartition] ?? '主页';
+    final isLottery = !widget.fromRatingPage && _postKind == 'lottery';
+    if (isLottery) {
+      final err = _validateLotteryConfig();
+      if (err != null) {
+        _showMessage(err);
+        return;
+      }
+    }
+
     setState(() {
       _isSubmitting = true;
     });
@@ -363,18 +389,42 @@ class _CreatePostPageState extends State<CreatePostPage> {
           content: content,
         );
         success = ratingPostID != null;
+      } else if (isLottery) {
+        final drawAt = _formatDrawAt(_lotteryDrawAt!);
+        final prizes = _lotteryPrizes
+            .map((p) => LotteryPrizeInput(
+                  name: p.name.text.trim(),
+                  quantity: p.quantity,
+                  wishKeyword: _lotteryMode == 'wish'
+                      ? p.keyword.text.trim()
+                      : '',
+                ))
+            .toList();
+        final res = await widget.apiService.createLotteryPost(
+          title: title,
+          content: content,
+          partition: apiPartition,
+          userTelephone: _user.phone,
+          mode: _lotteryMode,
+          drawAt: drawAt,
+          prizes: prizes,
+          isPrivate: _isPrivate,
+        );
+        success = res.ok;
+        _showMessage(res.msg);
       } else {
-        final apiPartition = _displayToApiPartition[_selectedPartition] ?? '主页';
         success = await widget.apiService.createPost(
           title,
           content,
           apiPartition,
           _user.phone,
+          isPrivate: _isPrivate,
+          pinned: _postPinned,
         );
       }
 
       if (success && mounted) {
-        _showMessage('发布成功');
+        if (!isLottery) _showMessage('发布成功');
         _clearDraft();
 
         if (widget.isEmbedded) {
@@ -386,11 +436,14 @@ class _CreatePostPageState extends State<CreatePostPage> {
           _contentController.clear();
           setState(() {
             _selectedPartition = '主页';
+            _isPrivate = false;
+            _postPinned = false;
+            _postKind = 'normal';
           });
         } else {
           Navigator.of(context).pop(true);
         }
-      } else if (mounted) {
+      } else if (mounted && !isLottery) {
         _showMessage('发布失败，请重试');
       }
     } catch (e) {
@@ -698,8 +751,11 @@ class _CreatePostPageState extends State<CreatePostPage> {
           // 分区 / 打分分类选择
           if (widget.fromRatingPage)
             _buildCategorySelector()
-          else
+          else ...[
             _buildPartitionSelector(),
+            _buildPostOptions(),
+            if (_postKind == 'lottery') _buildLotteryPanel(),
+          ],
           // 虚线分隔线
           _buildDashedDivider(),
           // 内容输入区
@@ -874,6 +930,336 @@ class _CreatePostPageState extends State<CreatePostPage> {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  String? _validateLotteryConfig() {
+    if (_lotteryDrawAt == null) return '请设置开奖时间';
+    if (!_lotteryDrawAt!.isAfter(DateTime.now())) return '开奖时间须晚于当前时间';
+    for (final p in _lotteryPrizes) {
+      if (p.name.text.trim().isEmpty) return '请填写奖品名称';
+      if (p.quantity < 1) return '奖品数量须大于 0';
+      if (_lotteryMode == 'wish' && p.keyword.text.trim().isEmpty) {
+        return '许愿模式须为每个奖品设置关键词';
+      }
+    }
+    return null;
+  }
+
+  String _formatDrawAt(DateTime dt) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${dt.year}-${two(dt.month)}-${two(dt.day)} '
+        '${two(dt.hour)}:${two(dt.minute)}:${two(dt.second)}';
+  }
+
+  Future<void> _pickLotteryDrawAt() async {
+    final now = DateTime.now();
+    final initial = _lotteryDrawAt ?? now.add(const Duration(hours: 1));
+    final date = await showDatePicker(
+      context: context,
+      initialDate: initial.isBefore(now) ? now : initial,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: now.add(const Duration(days: 365)),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(initial),
+    );
+    if (time == null || !mounted) return;
+    setState(() {
+      _lotteryDrawAt =
+          DateTime(date.year, date.month, date.day, time.hour, time.minute, 0);
+    });
+  }
+
+  Widget _optionChip(
+    String label, {
+    IconData? icon,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.primary.withOpacity(0.1)
+              : context.backgroundColor,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected
+                ? AppColors.primary
+                : context.dividerColor.withOpacity(0.5),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(
+                icon,
+                size: 13,
+                color: selected
+                    ? AppColors.primary
+                    : context.textSecondaryColor,
+              ),
+              const SizedBox(width: 4),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                color:
+                    selected ? AppColors.primary : context.textSecondaryColor,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 发帖选项：普通帖/抽奖帖、仅自己可见、置顶 1 小时（对齐 web PostView）。
+  Widget _buildPostOptions() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              _optionChip(
+                '普通帖',
+                selected: _postKind == 'normal',
+                onTap: () => setState(() => _postKind = 'normal'),
+              ),
+              _optionChip(
+                '抽奖帖',
+                icon: Icons.card_giftcard,
+                selected: _postKind == 'lottery',
+                onTap: () => setState(() => _postKind = 'lottery'),
+              ),
+              _optionChip(
+                _isPrivate ? '仅自己可见' : '私密',
+                icon: Icons.lock_outline,
+                selected: _isPrivate,
+                onTap: () => setState(() => _isPrivate = !_isPrivate),
+              ),
+              if (_selectedPartition == '主页')
+                _optionChip(
+                  _postPinned ? '已选置顶 1 小时' : '置顶 1 小时',
+                  icon: Icons.push_pin_outlined,
+                  selected: _postPinned,
+                  onTap: () => setState(() => _postPinned = !_postPinned),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 抽奖配置面板（对齐 web `LotteryConfigPanel.vue`）。
+  Widget _buildLotteryPanel() {
+    final drawLabel =
+        _lotteryDrawAt == null ? '选择开奖时间' : _formatDrawAt(_lotteryDrawAt!);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: context.backgroundColor,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: context.dividerColor.withOpacity(0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.card_giftcard, size: 16, color: AppColors.primary),
+              const SizedBox(width: 6),
+              Text(
+                '抽奖设置',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: context.textPrimaryColor,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _pickLotteryDrawAt,
+                  icon: const Icon(Icons.calendar_today_outlined, size: 14),
+                  label: Text(
+                    drawLabel,
+                    style: const TextStyle(fontSize: 12),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    minimumSize: const Size(0, 34),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              ChoiceChip(
+                label: const Text('随机', style: TextStyle(fontSize: 12)),
+                selected: _lotteryMode == 'random',
+                onSelected: (_) => setState(() => _lotteryMode = 'random'),
+              ),
+              ChoiceChip(
+                label: const Text('许愿', style: TextStyle(fontSize: 12)),
+                selected: _lotteryMode == 'wish',
+                onSelected: (_) => setState(() => _lotteryMode = 'wish'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _lotteryMode == 'wish'
+                ? '评论包含奖品关键词即进入该奖池，每人每池一次，到期自动开奖'
+                : '开奖时从所有评论者中随机抽取中奖者',
+            style: TextStyle(fontSize: 11, color: context.textTertiaryColor),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            '奖品（${_lotteryPrizes.length}）',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: context.textSecondaryColor,
+            ),
+          ),
+          const SizedBox(height: 6),
+          for (var i = 0; i < _lotteryPrizes.length; i++) _buildPrizeRow(i),
+          const SizedBox(height: 2),
+          TextButton.icon(
+            onPressed: () =>
+                setState(() => _lotteryPrizes.add(_LotteryPrizeDraft())),
+            icon: const Icon(Icons.add, size: 16),
+            label: const Text('添加奖品', style: TextStyle(fontSize: 12)),
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(0, 32),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPrizeRow(int index) {
+    final prize = _lotteryPrizes[index];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              SizedBox(
+                width: 16,
+                child: Text(
+                  '${index + 1}',
+                  style: TextStyle(
+                      fontSize: 12, color: context.textSecondaryColor),
+                ),
+              ),
+              Expanded(
+                child: SizedBox(
+                  height: 34,
+                  child: TextField(
+                    controller: prize.name,
+                    maxLength: 20,
+                    style: const TextStyle(fontSize: 12),
+                    decoration: const InputDecoration(
+                      hintText: '奖品名称',
+                      counterText: '',
+                      isDense: true,
+                      contentPadding:
+                          EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints:
+                    const BoxConstraints(minWidth: 28, minHeight: 28),
+                onPressed: prize.quantity > 1
+                    ? () => setState(() => prize.quantity--)
+                    : null,
+                icon: const Icon(Icons.remove_circle_outline, size: 18),
+              ),
+              Text(
+                '${prize.quantity}',
+                style: TextStyle(
+                    fontSize: 12, color: context.textPrimaryColor),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints:
+                    const BoxConstraints(minWidth: 28, minHeight: 28),
+                onPressed: () => setState(
+                    () => prize.quantity = (prize.quantity + 1).clamp(1, 99)),
+                icon: const Icon(Icons.add_circle_outline, size: 18),
+              ),
+              if (_lotteryPrizes.length > 1)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints:
+                      const BoxConstraints(minWidth: 28, minHeight: 28),
+                  onPressed: () => setState(() {
+                    _lotteryPrizes.removeAt(index).dispose();
+                  }),
+                  icon: const Icon(Icons.delete_outline,
+                      size: 18, color: AppColors.error),
+                ),
+            ],
+          ),
+          if (_lotteryMode == 'wish')
+            Padding(
+              padding: const EdgeInsets.only(left: 16, top: 4),
+              child: SizedBox(
+                height: 34,
+                child: TextField(
+                  controller: prize.keyword,
+                  maxLength: 12,
+                  style: const TextStyle(fontSize: 12),
+                  decoration: const InputDecoration(
+                    hintText: '许愿关键词',
+                    counterText: '',
+                    isDense: true,
+                    contentPadding:
+                        EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -1167,4 +1553,15 @@ class DashedLinePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant DashedLinePainter oldDelegate) =>
       oldDelegate.color != color;
+}
+
+class _LotteryPrizeDraft {
+  final TextEditingController name = TextEditingController();
+  final TextEditingController keyword = TextEditingController();
+  int quantity = 1;
+
+  void dispose() {
+    name.dispose();
+    keyword.dispose();
+  }
 }

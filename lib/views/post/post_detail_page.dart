@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'dart:ui';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sse_market_x/core/api/api_service.dart';
 import 'package:sse_market_x/core/models/comment_model.dart';
+import 'package:sse_market_x/core/models/lottery_model.dart';
 import 'package:sse_market_x/core/models/post_model.dart';
 import 'package:sse_market_x/core/models/user_model.dart';
 import 'package:sse_market_x/core/services/media_cache_service.dart';
@@ -89,9 +91,17 @@ class _PostDetailPageState extends State<PostDetailPage>
   bool _showPostTitle = false;
   final WatchLaterService _watchLaterService = WatchLaterService();
 
+  // 抽奖详情（仅抽奖帖）
+  LotteryDetail? _lottery;
+  Timer? _lotteryTicker;
+  DateTime _lotteryNow = DateTime.now();
+  DateTime? _lastLotteryRefresh;
+  bool _lotterySubmitting = false;
+
   /// 是否是自己的帖子
   bool get _isOwnPost =>
-      _user.phone.isNotEmpty && _user.phone == _post.authorPhone;
+      _post.isOwner ||
+      (_user.phone.isNotEmpty && _user.phone == _post.authorPhone);
 
   @override
   void initState() {
@@ -309,6 +319,7 @@ class _PostDetailPageState extends State<PostDetailPage>
 
   @override
   void dispose() {
+    _lotteryTicker?.cancel();
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     super.dispose();
@@ -391,6 +402,9 @@ class _PostDetailPageState extends State<PostDetailPage>
         return;
       }
 
+      // 点进详情才标记已读（默认未读），供推荐流降权轮换，静默失败。
+      widget.apiService.reportRecommendationRead(widget.postId);
+
       // 检查稍后再看功能是否启用
       final isWatchLaterEnabled = await _watchLaterService.isEnabled();
 
@@ -415,6 +429,8 @@ class _PostDetailPageState extends State<PostDetailPage>
 
       // 加载评论
       _loadComments();
+      // 加载抽奖详情（仅抽奖帖）
+      _loadLottery();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -549,6 +565,57 @@ class _PostDetailPageState extends State<PostDetailPage>
     }
   }
 
+  /// 帖子主人操作菜单（私密 / 置顶 / 删除）。
+  void _onOwnerAction(String action) {
+    switch (action) {
+      case 'privacy':
+        _onTogglePrivacy();
+        break;
+      case 'pin':
+        _onTogglePin();
+        break;
+      case 'delete':
+        _onDeletePost();
+        break;
+    }
+  }
+
+  Future<void> _onTogglePrivacy() async {
+    final next = !_post.isPrivate;
+    final ok = await widget.apiService
+        .updatePostPrivacy(_post.id, _user.phone, next);
+    if (!mounted) return;
+    if (ok) {
+      setState(() {
+        _post = _post.copyWithPrivacy(next);
+        _hasChanges = true;
+      });
+      SnackBarHelper.show(context, next ? '已设为仅自己可见' : '已公开');
+    } else {
+      SnackBarHelper.show(context, '操作失败，请稍后重试');
+    }
+  }
+
+  Future<void> _onTogglePin() async {
+    final wasPinned = _post.isPinned;
+    final res = wasPinned
+        ? await widget.apiService.unpinPost(_post.id)
+        : await widget.apiService.pinPost(_post.id);
+    if (!mounted) return;
+    if (res.ok) {
+      setState(() {
+        _post = _post.copyWithPinned(!wasPinned);
+        _hasChanges = true;
+      });
+      SnackBarHelper.show(context, wasPinned ? '已取消置顶' : '已置顶 1 小时');
+    } else {
+      SnackBarHelper.show(
+        context,
+        res.msg.isNotEmpty ? res.msg : (wasPinned ? '取消置顶失败' : '置顶失败'),
+      );
+    }
+  }
+
   /// 删除帖子
   Future<void> _onDeletePost() async {
     // 显示确认对话框
@@ -593,6 +660,8 @@ class _PostDetailPageState extends State<PostDetailPage>
         'isLiked': _isLiked,
         'likeCount': _likeCount,
         'isSaved': _isSaved,
+        'isPrivate': _post.isPrivate,
+        'isPinned': _post.isPinned,
       });
     } else {
       Navigator.of(context).pop(null);
@@ -722,10 +791,71 @@ class _PostDetailPageState extends State<PostDetailPage>
           actions: widget.previewPost == null
               ? [
                   if (_isOwnPost)
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline,
-                          color: AppColors.error),
-                      onPressed: _onDeletePost,
+                    PopupMenuButton<String>(
+                      icon: Icon(Icons.more_horiz,
+                          color: context.textPrimaryColor),
+                      tooltip: '更多操作',
+                      color: context.surfaceColor,
+                      onSelected: _onOwnerAction,
+                      itemBuilder: (context) => <PopupMenuEntry<String>>[
+                        PopupMenuItem<String>(
+                          value: 'privacy',
+                          child: Row(
+                            children: [
+                              Icon(
+                                _post.isPrivate
+                                    ? Icons.public
+                                    : Icons.lock_outline,
+                                size: 18,
+                                color: context.textSecondaryColor,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                _post.isPrivate ? '设为公开' : '设为仅自己可见',
+                                style: TextStyle(
+                                    fontSize: 14,
+                                    color: context.textPrimaryColor),
+                              ),
+                            ],
+                          ),
+                        ),
+                        PopupMenuItem<String>(
+                          value: 'pin',
+                          child: Row(
+                            children: [
+                              Icon(
+                                _post.isPinned
+                                    ? Icons.push_pin
+                                    : Icons.push_pin_outlined,
+                                size: 18,
+                                color: context.textSecondaryColor,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                _post.isPinned ? '取消置顶' : '置顶 1 小时',
+                                style: TextStyle(
+                                    fontSize: 14,
+                                    color: context.textPrimaryColor),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const PopupMenuItem<String>(
+                          value: 'delete',
+                          child: Row(
+                            children: [
+                              Icon(Icons.delete_outline,
+                                  size: 18, color: AppColors.error),
+                              SizedBox(width: 8),
+                              Text(
+                                '删除帖子',
+                                style: TextStyle(
+                                    fontSize: 14, color: AppColors.error),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   // 分享按钮
                   IconButton(
@@ -816,6 +946,10 @@ class _PostDetailPageState extends State<PostDetailPage>
                                 ],
                                 const SizedBox(height: 12),
                                 _buildContent(),
+                                if (widget.previewPost == null && _lottery != null) ...[
+                                  const SizedBox(height: 16),
+                                  _buildLotteryBox(),
+                                ],
                                 if (widget.extraContent != null) ...[
                                   const SizedBox(height: 16),
                                   widget.extraContent!,
@@ -965,16 +1099,336 @@ class _PostDetailPageState extends State<PostDetailPage>
     );
   }
 
+  // ===== 抽奖 =====
+
+  Future<void> _loadLottery() async {
+    if (widget.previewPost != null || !_post.isLottery) {
+      if (_lottery != null && mounted) {
+        setState(() => _lottery = null);
+      }
+      return;
+    }
+    final detail =
+        await widget.apiService.getLotteryDetail(_post.id, _user.phone);
+    if (!mounted) return;
+    setState(() {
+      _lottery = detail;
+      _lotteryNow = DateTime.now();
+    });
+    _ensureLotteryTicker();
+  }
+
+  void _ensureLotteryTicker() {
+    final active = _lottery?.isActive == true;
+    if (active) {
+      _lotteryTicker ??= Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
+        final detail = _lottery;
+        if (detail == null || !detail.isActive) return;
+        final now = DateTime.now();
+        setState(() => _lotteryNow = now);
+        final end = detail.drawAtDate;
+        if (end != null && now.isAfter(end)) {
+          final last = _lastLotteryRefresh;
+          if (last == null || now.difference(last) >= const Duration(seconds: 15)) {
+            _lastLotteryRefresh = now;
+            _loadLottery();
+          }
+        }
+      });
+    } else {
+      _lotteryTicker?.cancel();
+      _lotteryTicker = null;
+    }
+  }
+
+  String? _lotteryCountdownText(LotteryDetail detail) {
+    if (!detail.isActive) return null;
+    final end = detail.drawAtDate;
+    if (end == null) return null;
+    final diff = end.difference(_lotteryNow);
+    if (diff.isNegative) return '已到开奖时间，等待开奖…';
+    String pad(int n) => n.toString().padLeft(2, '0');
+    return '距离开奖 ${pad(diff.inHours)}:${pad(diff.inMinutes % 60)}:${pad(diff.inSeconds % 60)}';
+  }
+
+  Future<void> _participateLottery() async {
+    if (_lotterySubmitting) return;
+    setState(() => _lotterySubmitting = true);
+    final res =
+        await widget.apiService.participateLottery(_post.id, _user.phone);
+    if (!mounted) return;
+    setState(() => _lotterySubmitting = false);
+    SnackBarHelper.show(context, res.msg);
+    if (res.ok) {
+      await _loadLottery();
+    }
+  }
+
+  Widget _buildLotteryBox() {
+    final detail = _lottery!;
+    final countdown = _lotteryCountdownText(detail);
+    final canParticipate = detail.isActive && !detail.isWish;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: context.backgroundColor,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: context.dividerColor.withOpacity(0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.card_giftcard,
+                  size: 16, color: AppColors.primary),
+              const SizedBox(width: 6),
+              Text(
+                '抽奖',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: context.textPrimaryColor,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '${detail.isWish ? '许愿抽奖' : '随机抽奖'} · ${detail.isDrawn ? '已开奖' : '进行中'}',
+                style: TextStyle(
+                    fontSize: 12, color: context.textSecondaryColor),
+              ),
+            ],
+          ),
+          if (countdown != null) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                if (countdown.startsWith('已到'))
+                  const Padding(
+                    padding: EdgeInsets.only(right: 6),
+                    child: SizedBox(
+                      width: 13,
+                      height: 13,
+                      child: CircularProgressIndicator(strokeWidth: 1.8),
+                    ),
+                  ),
+                Text(
+                  countdown,
+                  style: TextStyle(
+                      fontSize: 13, color: context.textSecondaryColor),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 6),
+          Text(
+            '${detail.totalParticipants} 人次参与${detail.isWish && detail.participated ? ' · 你已参与' : ''}',
+            style: TextStyle(fontSize: 12, color: context.textSecondaryColor),
+          ),
+          if (detail.isWish && detail.isActive) ...[
+            const SizedBox(height: 4),
+            Text(
+              '在评论区发送含对应关键词的评论即可参与该奖品奖池；同一奖池每人仅计一次；开奖时间到达后自动开奖。',
+              style: TextStyle(
+                fontSize: 11,
+                color: context.textTertiaryColor,
+                height: 1.4,
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          for (final p in detail.prizes)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+              decoration: BoxDecoration(
+                color: p.participated
+                    ? AppColors.primary.withOpacity(0.06)
+                    : null,
+                border: Border(
+                  top: BorderSide(color: context.dividerColor.withOpacity(0.3)),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      p.name,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: context.textPrimaryColor,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '× ${p.quantity}',
+                    style: TextStyle(
+                        fontSize: 12, color: context.textSecondaryColor),
+                  ),
+                  if (p.wishKeyword.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: context.surfaceColor,
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(
+                            color: context.dividerColor.withOpacity(0.4)),
+                      ),
+                      child: Text(
+                        p.wishKeyword,
+                        style: TextStyle(
+                            fontSize: 11, color: context.textSecondaryColor),
+                      ),
+                    ),
+                  ],
+                  if (detail.isWish) ...[
+                    const SizedBox(width: 6),
+                    Text(
+                      '${p.participantCount} 人',
+                      style: TextStyle(
+                          fontSize: 11, color: context.textTertiaryColor),
+                    ),
+                  ],
+                  if (p.participated) ...[
+                    const SizedBox(width: 6),
+                    const Text(
+                      '已参与',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          if (canParticipate) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              height: 38,
+              child: ElevatedButton(
+                onPressed: (_lotterySubmitting || detail.participated)
+                    ? null
+                    : _participateLottery,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                child: Text(
+                  _lotterySubmitting
+                      ? '提交中…'
+                      : (detail.participated ? '已参与' : '参与抽奖'),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
+          if (detail.isDrawn) ...[
+            const SizedBox(height: 10),
+            Text(
+              '中奖名单',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: context.textPrimaryColor,
+              ),
+            ),
+            const SizedBox(height: 6),
+            if (detail.winners.isEmpty)
+              Text(
+                '暂无中奖者',
+                style:
+                    TextStyle(fontSize: 12, color: context.textTertiaryColor),
+              )
+            else
+              for (final w in detail.winners)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          w.userName,
+                          style: TextStyle(
+                              fontSize: 13, color: context.textPrimaryColor),
+                        ),
+                      ),
+                      Text(
+                        w.prizeName,
+                        style: TextStyle(
+                            fontSize: 12, color: context.textSecondaryColor),
+                      ),
+                    ],
+                  ),
+                ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildTitle() {
     if (_post.title.isEmpty) return const SizedBox.shrink();
 
-    return Text(
+    final badges = <Widget>[
+      if (_post.isPinned) _buildStatePill(Icons.push_pin, '已置顶', AppColors.primary),
+      if (_post.isPrivate) _buildStatePill(Icons.lock_outline, '仅自己可见', AppColors.primary),
+    ];
+    final title = Text(
       _post.title,
       style: TextStyle(
         fontSize: 20,
         fontWeight: FontWeight.bold,
         color: context.textPrimaryColor,
         height: 1.3,
+      ),
+    );
+    if (badges.isEmpty) return title;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(spacing: 6, runSpacing: 4, children: badges),
+        const SizedBox(height: 6),
+        title,
+      ],
+    );
+  }
+
+  Widget _buildStatePill(IconData icon, String label, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 11, color: color),
+          const SizedBox(width: 3),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1155,6 +1609,7 @@ class _PostDetailPageState extends State<PostDetailPage>
 
                   if (success) {
                     _loadComments();
+                    _loadLottery();
                   }
                   return success;
                 },
@@ -1300,6 +1755,7 @@ class _PostDetailPageState extends State<PostDetailPage>
       ).then((result) {
         if (result == true) {
           _loadComments();
+          _loadLottery();
         }
       });
     } else {
@@ -1325,6 +1781,7 @@ class _PostDetailPageState extends State<PostDetailPage>
         if (result == true) {
           // 回复成功，刷新评论列表
           _loadComments();
+          _loadLottery();
         }
       });
     }

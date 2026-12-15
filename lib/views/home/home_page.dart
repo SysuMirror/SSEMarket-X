@@ -62,6 +62,7 @@ class _PartitionState {
   bool isRefreshing;
   bool hasLoadedOnce; // 标记是否至少加载过一次
   int newPostsCount; // 后台刷新发现的新帖子数量
+  String feedMode; // 后端返回的推流模式：time / recommend
 
   _PartitionState({
     List<PostModel>? posts,
@@ -71,6 +72,7 @@ class _PartitionState {
     this.isRefreshing = false,
     this.hasLoadedOnce = false,
     this.newPostsCount = 0,
+    this.feedMode = 'time',
   }) : posts = posts ?? <PostModel>[];
 }
 
@@ -184,6 +186,8 @@ class HomePageState extends State<HomePage> {
         _displayToApiPartition[displayPartition] ?? displayPartition;
     final state = _partitionStates[apiPartition];
     if (state == null || !state.hasLoadedOnce || state.isLoading) return;
+    // 推荐流每次请求都会轮换内容，不再做新帖轮询/提示。
+    if (state.feedMode == 'recommend') return;
 
     _autoRefreshing = true;
     try {
@@ -196,11 +200,32 @@ class HomePageState extends State<HomePage> {
         userTelephone: _user.phone,
         tag: '',
       );
-      final list = await widget.apiService.getPosts(params);
+      final feed = await widget.apiService.getPostsFeed(params);
+      final list = feed.posts;
       if (!mounted) return;
+      if (feed.isRecommend) {
+        // 设置刚切到推荐流：直接换上推荐结果，不再比对新帖。
+        setState(() {
+          state.posts = list;
+          state.offset = list.length;
+          state.hasMore = list.length == _pageSize;
+          state.hasLoadedOnce = true;
+          state.newPostsCount = 0;
+          state.feedMode = 'recommend';
+        });
+        if (apiPartition == _currentApiPartition) {
+          _saveCachedPosts(list);
+        }
+        return;
+      }
       final existingIds = state.posts.map((p) => p.id).toSet();
       final newCount = list.where((p) => !existingIds.contains(p.id)).length;
-      if (newCount == 0) return;
+      final feedModeChanged = state.feedMode != feed.feedMode;
+      state.feedMode = feed.feedMode;
+      if (newCount == 0) {
+        if (feedModeChanged) setState(() {});
+        return;
+      }
 
       final scroll = _scrollControllers[apiPartition];
       final atTop =
@@ -332,6 +357,7 @@ class HomePageState extends State<HomePage> {
       isRefreshing: refresh && !silent,
       hasLoadedOnce: state.hasLoadedOnce,
       newPostsCount: state.newPostsCount,
+      feedMode: state.feedMode,
     );
 
     if (!silent) {
@@ -351,19 +377,21 @@ class HomePageState extends State<HomePage> {
         tag: '',
       );
 
-      final list = await widget.apiService.getPosts(params);
+      final feed = await widget.apiService.getPostsFeed(params);
+      final list = feed.posts;
+      final isRecommend = feed.isRecommend;
 
       // 静默刷新：比较新旧数据，计算新帖子数量
       int newCount = 0;
       List<PostModel> finalPosts;
 
-      if (silent && refresh && state.posts.isNotEmpty) {
+      if (silent && refresh && state.posts.isNotEmpty && !isRecommend) {
         // 静默刷新模式：不立即更新列表，只记录新帖子数量
         final existingIds = state.posts.map((p) => p.id).toSet();
         newCount = list.where((p) => !existingIds.contains(p.id)).length;
         finalPosts = state.posts; // 保持原列表
       } else {
-        // 正常刷新或加载更多
+        // 正常刷新或加载更多；推荐流下内容会轮换，直接替换。
         finalPosts = refresh ? list : <PostModel>[...newState.posts, ...list];
         newCount = 0;
       }
@@ -376,6 +404,7 @@ class HomePageState extends State<HomePage> {
         isRefreshing: false,
         hasLoadedOnce: true,
         newPostsCount: newCount,
+        feedMode: feed.feedMode,
       );
 
       if (!mounted) return;
@@ -398,6 +427,7 @@ class HomePageState extends State<HomePage> {
           isRefreshing: false,
           hasLoadedOnce: st.hasLoadedOnce,
           newPostsCount: st.newPostsCount,
+          feedMode: st.feedMode,
         );
       }
     }
@@ -513,6 +543,11 @@ class HomePageState extends State<HomePage> {
       );
     }
 
+    // 「为你推荐」徽标：仅主页默认流在推荐生效时显示。
+    final showRecommendBadge =
+        partition == '主页' && state.feedMode == 'recommend';
+    final leadingCount = showRecommendBadge ? 1 : 0;
+
     return Container(
       color: context.backgroundColor, // Use consistent background color
       child: Stack(
@@ -522,10 +557,14 @@ class HomePageState extends State<HomePage> {
             padding: EdgeInsets.only(
                 top: topPadding + 8, bottom: bottomPadding + 16),
             physics: const AlwaysScrollableScrollPhysics(),
-            itemCount: state.posts.length + 1,
+            itemCount: state.posts.length + 1 + leadingCount,
             itemBuilder: (context, index) {
+              if (showRecommendBadge && index == 0) {
+                return _buildRecommendBadge();
+              }
+              final postIndex = index - leadingCount;
               // 检查是否需要加载更多
-              if (index == state.posts.length) {
+              if (postIndex == state.posts.length) {
                 if (state.hasMore && !state.isLoading) {
                   Future.microtask(() => _fetchPosts(refresh: false));
                 }
@@ -540,7 +579,7 @@ class HomePageState extends State<HomePage> {
                 return const SizedBox.shrink();
               }
 
-              final post = state.posts[index];
+              final post = state.posts[postIndex];
               return PostCard(
                 post: post,
                 isDense: isDense,
@@ -646,6 +685,45 @@ class HomePageState extends State<HomePage> {
               child: _buildNewPostsIndicator(state.newPostsCount),
             ),
         ],
+      ),
+    );
+  }
+
+  /// 「为你推荐」徽标（对齐 web HomeView `home-page__rec-badge`）。
+  Widget _buildRecommendBadge() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Tooltip(
+          message: '按你的浏览、点赞、评论等兴趣信号排序，可在设置中关闭',
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withOpacity(0.08),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.auto_awesome,
+                  size: 13,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  '为你推荐',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

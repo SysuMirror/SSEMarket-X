@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'package:sse_market_x/core/api/api_service.dart';
 import 'package:sse_market_x/core/utils/email_validator.dart';
@@ -56,7 +57,37 @@ class _LoginFormState extends State<LoginForm> {
   bool _agreedToTerms = true;
   bool _obscurePassword = true;
 
+  // 统一身份模式：sso / fallback / disabled（对齐 web LoginView）
+  String _ssoMode = 'disabled';
+  bool _fallbackNotice = false;
+
   final ApiService _apiService = ApiService();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSsoMode();
+  }
+
+  Future<void> _loadSsoMode() async {
+    final info = await _apiService.getSsoMode();
+    if (!mounted || info == null) return;
+    setState(() {
+      _ssoMode = info.mode;
+      _fallbackNotice = info.mode == 'fallback';
+    });
+  }
+
+  bool get _ssoManaged => _ssoMode != 'disabled';
+
+  Future<void> _openExternal(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && mounted) {
+      SnackBarHelper.show(context, '无法打开浏览器，请手动访问 $url');
+    }
+  }
 
   @override
   void dispose() {
@@ -120,6 +151,12 @@ class _LoginFormState extends State<LoginForm> {
   }
 
   void _onRegisterPressed() {
+    if (_ssoManaged) {
+      const redirect = 'https://ssemarket.cn/new/';
+      _openExternal(
+          'https://sso.ssemarket.cn/register?redirect_uri=${Uri.encodeComponent(redirect)}');
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute(
           builder: (_) =>
@@ -128,6 +165,10 @@ class _LoginFormState extends State<LoginForm> {
   }
 
   void _onResetPasswordPressed() {
+    if (_ssoManaged) {
+      _openExternal('https://sso.ssemarket.cn/reset-password');
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute(
           builder: (_) =>
@@ -517,6 +558,18 @@ class _LoginFormState extends State<LoginForm> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (_fallbackNotice)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              '统一身份服务暂时不可用，本次登录使用本地密码校验。恢复后将自动切回统一校验。',
+              style: TextStyle(
+                fontSize: 12,
+                color: context.textSecondaryColor,
+                height: 1.4,
+              ),
+            ),
+          ),
         // 忘记密码放在右侧
         Align(
           alignment: Alignment.centerRight,

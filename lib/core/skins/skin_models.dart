@@ -139,12 +139,20 @@ class ThemeSettings {
   final String backgroundSource; // default | custom
   final String customBackgroundUrl;
 
+  /// 当前选中的用户自定义皮肤 ID（皮肤库中）；0 = 不覆盖。
+  final int customSkinId;
+
+  /// 帖子卡片不透明度 0-100；仅在全站背景开启时生效，默认 70。
+  final int postCardOpacity;
+
   const ThemeSettings({
     this.themeMode = 'auto',
     this.splashEnabled = true,
     this.backgroundEnabled = true,
     this.backgroundSource = 'default',
     this.customBackgroundUrl = '',
+    this.customSkinId = 0,
+    this.postCardOpacity = 70,
   });
 
   ThemeSettings copyWith({
@@ -153,6 +161,8 @@ class ThemeSettings {
     bool? backgroundEnabled,
     String? backgroundSource,
     String? customBackgroundUrl,
+    int? customSkinId,
+    int? postCardOpacity,
   }) {
     return ThemeSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -160,6 +170,8 @@ class ThemeSettings {
       backgroundEnabled: backgroundEnabled ?? this.backgroundEnabled,
       backgroundSource: backgroundSource ?? this.backgroundSource,
       customBackgroundUrl: customBackgroundUrl ?? this.customBackgroundUrl,
+      customSkinId: customSkinId ?? this.customSkinId,
+      postCardOpacity: postCardOpacity ?? this.postCardOpacity,
     );
   }
 
@@ -169,11 +181,24 @@ class ThemeSettings {
         'backgroundEnabled': backgroundEnabled,
         'backgroundSource': backgroundSource,
         'customBackgroundUrl': customBackgroundUrl,
+        'customSkinId': customSkinId,
+        'postCardOpacity': postCardOpacity,
       };
+
+  static int _clampOpacity(dynamic raw) {
+    final n = raw is num
+        ? raw.toInt()
+        : (int.tryParse(raw?.toString() ?? '') ?? 70);
+    return n.clamp(30, 100);
+  }
 
   factory ThemeSettings.fromDynamic(dynamic raw) {
     if (raw is! Map) return const ThemeSettings();
     final source = raw['backgroundSource']?.toString() ?? 'default';
+    final rawCustomSkinId = raw['customSkinId'];
+    final customSkinId = rawCustomSkinId is num
+        ? rawCustomSkinId.toInt()
+        : (int.tryParse(rawCustomSkinId?.toString() ?? '') ?? 0);
     return ThemeSettings(
       themeMode: raw['themeMode']?.toString() ?? 'auto',
       splashEnabled:
@@ -183,6 +208,130 @@ class ThemeSettings {
           : true,
       backgroundSource: source == 'custom' ? 'custom' : 'default',
       customBackgroundUrl: raw['customBackgroundUrl']?.toString() ?? '',
+      customSkinId: customSkinId < 0 ? 0 : customSkinId,
+      postCardOpacity: _clampOpacity(raw['postCardOpacity']),
+    );
+  }
+}
+
+bool _isHttpUrl(String value) {
+  final url = value.trim();
+  return RegExp(r'^https?://', caseSensitive: false).hasMatch(url);
+}
+
+/// 用户自定义皮肤（皮肤库条目，对齐 web `src/api/skin/userSkin.ts`）。
+class UserSkin {
+  final int skinID;
+  final String name;
+  final String description;
+  final String desktopUrl;
+  final String mobileUrl;
+  final bool isPublic;
+  final int ownerID;
+  final String ownerName;
+  final bool isOwner;
+  final bool inLibrary;
+  final String shareToken;
+  final String createdAt;
+
+  const UserSkin({
+    required this.skinID,
+    this.name = '',
+    this.description = '',
+    this.desktopUrl = '',
+    this.mobileUrl = '',
+    this.isPublic = false,
+    this.ownerID = 0,
+    this.ownerName = '',
+    this.isOwner = false,
+    this.inLibrary = false,
+    this.shareToken = '',
+    this.createdAt = '',
+  });
+
+  ActiveCustomSkin toActive() => ActiveCustomSkin(
+        skinID: skinID,
+        name: name,
+        desktopUrl: desktopUrl,
+        mobileUrl: mobileUrl,
+        ownerName: ownerName,
+      );
+
+  static UserSkin? tryParse(dynamic raw) {
+    if (raw is! Map) return null;
+    final map = raw.cast<String, dynamic>();
+    int numOf(String key) {
+      final v = map[key];
+      if (v is int) return v;
+      if (v is num) return v.toInt();
+      if (v is String) return int.tryParse(v) ?? 0;
+      return 0;
+    }
+
+    String strOf(String key) => map[key] is String ? map[key] as String : '';
+    final skinID = numOf('skinID');
+    final desktopUrl = strOf('desktopUrl').trim();
+    final mobileUrl = strOf('mobileUrl').trim();
+    if (skinID <= 0 || !_isHttpUrl(desktopUrl) || !_isHttpUrl(mobileUrl)) {
+      return null;
+    }
+    return UserSkin(
+      skinID: skinID,
+      name: strOf('name'),
+      description: strOf('description'),
+      desktopUrl: desktopUrl,
+      mobileUrl: mobileUrl,
+      isPublic: map['isPublic'] == true,
+      ownerID: numOf('ownerID'),
+      ownerName: strOf('ownerName'),
+      isOwner: map['isOwner'] == true,
+      inLibrary: map['inLibrary'] == true,
+      shareToken: strOf('shareToken'),
+      createdAt: strOf('createdAt'),
+    );
+  }
+}
+
+/// 服务端解析好的当前自定义皮肤（桌面/手机双图）。
+class ActiveCustomSkin {
+  final int skinID;
+  final String name;
+  final String desktopUrl;
+  final String mobileUrl;
+  final String ownerName;
+
+  const ActiveCustomSkin({
+    required this.skinID,
+    this.name = '',
+    this.desktopUrl = '',
+    this.mobileUrl = '',
+    this.ownerName = '',
+  });
+
+  static ActiveCustomSkin? tryParse(dynamic raw) {
+    if (raw is! Map) return null;
+    final map = raw.cast<String, dynamic>();
+    int numOf(String key) {
+      final v = map[key];
+      if (v is int) return v;
+      if (v is num) return v.toInt();
+      if (v is String) return int.tryParse(v) ?? 0;
+      return 0;
+    }
+
+    String strOf(String key) => map[key] is String ? map[key] as String : '';
+    final skinID = numOf('skinID');
+    final desktopUrl = strOf('desktopUrl').trim();
+    final mobileUrl = strOf('mobileUrl').trim();
+    if (skinID <= 0 || !_isHttpUrl(desktopUrl) || !_isHttpUrl(mobileUrl)) {
+      return null;
+    }
+    return ActiveCustomSkin(
+      skinID: skinID,
+      name: strOf('name'),
+      desktopUrl: desktopUrl,
+      mobileUrl: mobileUrl,
+      ownerName: strOf('ownerName'),
     );
   }
 }

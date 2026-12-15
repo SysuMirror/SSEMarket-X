@@ -9,11 +9,14 @@ import 'package:markdown_widget/markdown_widget.dart'
 import 'package:markdown_widget/markdown_widget.dart' as mw show MarkdownWidget;
 import 'package:sse_market_x/core/api/api_service.dart';
 import 'package:sse_market_x/core/services/media_cache_service.dart';
+import 'package:sse_market_x/core/services/mention_service.dart';
 import 'package:sse_market_x/shared/components/media/image_viewer.dart';
 import 'package:sse_market_x/shared/components/utils/snackbar_helper.dart';
 import 'package:sse_market_x/shared/components/music/post_music_card.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
 import 'package:sse_market_x/views/post/post_detail_page.dart';
+import 'package:sse_market_x/views/profile/user_profile_page.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// 获取适配深色模式的 MarkdownStyleSheet
 MarkdownStyleSheet getAdaptiveMarkdownStyleSheet(BuildContext context) {
@@ -807,7 +810,7 @@ String _preprocessMarkdownImageUrls(String markdown) {
 }
 
 /// 支持 LaTeX 渲染的 Markdown 组件
-class LatexMarkdown extends StatelessWidget {
+class LatexMarkdown extends StatefulWidget {
   final String data;
   final bool selectable;
   final MarkdownStyleSheet? styleSheet;
@@ -826,7 +829,44 @@ class LatexMarkdown extends StatelessWidget {
   });
 
   @override
+  State<LatexMarkdown> createState() => _LatexMarkdownState();
+}
+
+class _LatexMarkdownState extends State<LatexMarkdown> {
+  final MentionService _mentions = MentionService();
+
+  @override
+  void initState() {
+    super.initState();
+    _mentions.addListener(_onMentionsChanged);
+    _mentions.resolveFor(widget.data);
+  }
+
+  @override
+  void didUpdateWidget(covariant LatexMarkdown oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.data != widget.data) {
+      _mentions.resolveFor(widget.data);
+    }
+  }
+
+  @override
+  void dispose() {
+    _mentions.removeListener(_onMentionsChanged);
+    super.dispose();
+  }
+
+  void _onMentionsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final data = widget.data;
+    final selectable = widget.selectable;
+    final enableImageCache = widget.enableImageCache;
+    final fontSize = widget.fontSize;
+    final shrinkWrap = widget.shrinkWrap;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final config =
@@ -846,6 +886,7 @@ class LatexMarkdown extends StatelessWidget {
 
     // 预处理 Markdown 文本，对图片 URL 进行编码
     final processedData = _preprocessMarkdownImageUrls(data);
+    final mentionLinkedData = _mentions.applyMentionLinks(processedData);
 
     final markdownConfig = config.copy(configs: [
       PConfig(
@@ -889,11 +930,31 @@ class LatexMarkdown extends StatelessWidget {
         sideColor: AppColors.primary,
         textColor: textSecondaryColor,
       ),
-      const LinkConfig(
-          style: TextStyle(
+      LinkConfig(
+          style: const TextStyle(
         color: AppColors.primary,
         decoration: TextDecoration.none,
-      )),
+      ),
+      onTap: (url) {
+        if (url.startsWith('sse-mention://')) {
+          final id = int.tryParse(url.substring('sse-mention://'.length));
+          if (id != null && id > 0) {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => UserProfilePage(
+                  apiService: ApiService(),
+                  userId: id,
+                ),
+              ),
+            );
+          }
+          return;
+        }
+        final uri = Uri.tryParse(url);
+        if (uri != null) {
+          launchUrl(uri);
+        }
+      }),
     ]);
 
     final generator = MarkdownGenerator(
@@ -910,7 +971,7 @@ class LatexMarkdown extends StatelessWidget {
     final imageUrls = _extractImageUrls(data);
 
     // 去除末尾空行，避免渲染时产生额外间距
-    final trimmedData = processedData.trimRight();
+    final trimmedData = mentionLinkedData.trimRight();
 
     // 紧凑模式：使用 markdown_widget 的 MarkdownWidget 的 shrinkWrap 模式
     if (shrinkWrap) {

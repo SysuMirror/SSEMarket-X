@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:sse_market_x/core/api/api_service.dart';
+import 'package:sse_market_x/core/models/recommendation_model.dart';
+import 'package:sse_market_x/core/services/worn_badge_service.dart';
+import 'package:sse_market_x/core/services/mention_service.dart';
 import 'package:sse_market_x/core/services/media_cache_service.dart';
 import 'package:sse_market_x/core/services/storage_service.dart';
 import 'package:sse_market_x/core/services/watch_later_service.dart';
@@ -17,6 +20,8 @@ import 'package:sse_market_x/shared/theme/app_colors.dart';
 import 'package:sse_market_x/views/auth/login_page.dart';
 import 'package:sse_market_x/views/auth/reset_password_page.dart';
 import 'package:sse_market_x/views/profile/about_page.dart';
+import 'package:sse_market_x/views/profile/skin_library_page.dart';
+import 'package:sse_market_x/views/profile/user_profile_page.dart';
 import 'package:sse_market_x/views/profile/cache_management_page.dart';
 import 'package:sse_market_x/shared/components/layout/layout_config.dart';
 
@@ -41,6 +46,10 @@ class _SettingsPageState extends State<SettingsPage> {
   // bool _isAutoPlay = true; // TODO: 自动播放功能待实现
   bool _isWatchLaterEnabled = false;
   bool _isBlurEffectEnabled = true;
+  RecommendationSettings? _recSettings;
+  bool _recLoading = true;
+  bool _recSaving = false;
+  double? _postCardOpacityDraft;
 
   final MediaCacheService _cacheService = MediaCacheService();
   final WatchLaterService _watchLaterService = WatchLaterService();
@@ -60,6 +69,76 @@ class _SettingsPageState extends State<SettingsPage> {
     _loadBlurEffectStatus();
     _loadNotificationStatus();
     _loadNotificationPermission();
+    _loadRecommendationSettings();
+  }
+
+  Future<void> _loadRecommendationSettings() async {
+    final settings = await widget.apiService.getRecommendationSettings();
+    if (!mounted) return;
+    setState(() {
+      _recSettings = settings;
+      _recLoading = false;
+    });
+  }
+
+  Future<void> _chooseRecommendationMode() async {
+    final current = _recSettings;
+    if (current == null || _recSaving) return;
+    const options = <({String mode, String label, String desc})>[
+      (mode: 'auto', label: '跟随默认', desc: '默认按时间排序，命中灰度后自动切换'),
+      (mode: 'on', label: '开启为你推荐', desc: '按浏览、点赞、评论等兴趣排序'),
+      (mode: 'off', label: '关闭（按时间排序）', desc: '不启用个性化推荐'),
+    ];
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: context.surfaceColor,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+              child: Text(
+                '推荐设置',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: context.textPrimaryColor,
+                ),
+              ),
+            ),
+            for (final opt in options)
+              ListTile(
+                title: Text(
+                  opt.label,
+                  style: TextStyle(color: context.textPrimaryColor),
+                ),
+                subtitle: Text(
+                  opt.desc,
+                  style: TextStyle(color: context.textSecondaryColor),
+                ),
+                trailing: current.mode == opt.mode
+                    ? Icon(Icons.check, color: AppColors.primary)
+                    : null,
+                onTap: () => Navigator.of(sheetContext).pop(opt.mode),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (selected == null || selected == current.mode) return;
+    setState(() => _recSaving = true);
+    final next = await widget.apiService.setRecommendationMode(selected);
+    if (!mounted) return;
+    setState(() {
+      _recSaving = false;
+      if (next != null) _recSettings = next;
+    });
+    SnackBarHelper.show(
+      context,
+      next == null ? '保存推荐设置失败' : '已保存推荐设置，下拉刷新首页生效',
+    );
   }
 
   void _loadNotificationStatus() {
@@ -184,6 +263,19 @@ class _SettingsPageState extends State<SettingsPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            _buildSectionTitle('我的勋章'),
+            SettingsListGroup(
+              children: [
+                SettingsListItem(
+                  title: '勋章墙',
+                  subtitle: '查看已获得的勋章，选择对外挂载的 1 枚与主页展示范围',
+                  type: SettingsListItemType.navigation,
+                  onTap: _openMyBadges,
+                  isFirst: true,
+                  isLast: true,
+                ),
+              ],
+            ),
             _buildSectionTitle('通知设置'),
             SettingsListGroup(
               children: [
@@ -220,6 +312,23 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
             _buildSectionTitle('外观与皮肤'),
             _buildSkinSection(),
+            _buildSectionTitle('推荐设置'),
+            SettingsListGroup(
+              children: [
+                SettingsListItem(
+                  title: '为你推荐',
+                  subtitle: _recLoading
+                      ? '正在读取推荐设置…'
+                      : (_recSaving ? '正在保存…' : _recSettings?.hint ?? '读取推荐设置失败，点击重试'),
+                  type: SettingsListItemType.navigation,
+                  onTap: _recSettings == null && !_recLoading
+                      ? _loadRecommendationSettings
+                      : _chooseRecommendationMode,
+                  isFirst: true,
+                  isLast: true,
+                ),
+              ],
+            ),
             // TODO: 自动播放功能待实现
             // _buildSectionTitle('媒体设置'),
             // SettingsListGroup(
@@ -399,6 +508,22 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
+  void _openMyBadges() {
+    final userId = StorageService().user?.userId ?? 0;
+    if (userId <= 0) {
+      SnackBarHelper.show(context, '请先登录');
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => UserProfilePage(
+          apiService: widget.apiService,
+          userId: userId,
+        ),
+      ),
+    );
+  }
+
   Future<void> _resetDesktopLayoutWidths() async {
     await DesktopLayoutPreferenceService().reset();
     if (mounted) {
@@ -427,7 +552,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 children: [
                   Expanded(
                     child: Text(
-                      '当前皮肤：${active?.name ?? '默认'}',
+                      '当前皮肤：${active?.name ?? (skin.customSkinActive ? skin.activeCustomSkin!.name : '默认')}',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -581,6 +706,66 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ),
               ],
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                SkinLibraryPage(apiService: widget.apiService),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.palette_outlined, size: 16),
+                      label: const Text('我的皮肤库',
+                          style: TextStyle(fontSize: 12)),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 34),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Text(
+                    '帖子卡片不透明度',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: context.textSecondaryColor,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '${(_postCardOpacityDraft ?? prefs.postCardOpacity.toDouble()).round()}%',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: context.textTertiaryColor,
+                    ),
+                  ),
+                ],
+              ),
+              Slider(
+                value: (_postCardOpacityDraft ?? prefs.postCardOpacity.toDouble())
+                    .clamp(30, 100),
+                min: 30,
+                max: 100,
+                divisions: 70,
+                activeColor: AppColors.primary,
+                onChanged: (v) =>
+                    setState(() => _postCardOpacityDraft = v),
+                onChangeEnd: (v) async {
+                  setState(() => _postCardOpacityDraft = null);
+                  await _updateSkinPrefs(
+                    prefs.copyWith(postCardOpacity: v.round()),
+                  );
+                },
+              ),
               if (active != null)
                 Align(
                   alignment: Alignment.centerRight,
@@ -778,6 +963,9 @@ class _SettingsPageState extends State<SettingsPage> {
     if (confirm == true) {
       // 清除持久化登录数据
       await StorageService().logout();
+      WornBadgeService().clear();
+      MentionService().clear();
+      SkinService().setActiveCustomSkin(null);
 
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
