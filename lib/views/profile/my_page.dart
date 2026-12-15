@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'dart:ui';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:sse_market_x/core/api/api_service.dart';
 import 'package:sse_market_x/core/models/user_model.dart';
 import 'package:sse_market_x/core/services/media_cache_service.dart';
@@ -9,8 +8,10 @@ import 'package:sse_market_x/core/utils/annual_report_config.dart';
 import 'package:sse_market_x/core/services/watch_later_service.dart';
 import 'package:sse_market_x/core/services/blur_effect_service.dart';
 import 'package:sse_market_x/core/utils/level_utils.dart';
+import 'package:sse_market_x/shared/components/layout/theme_mode_toggle_button.dart';
 import 'package:sse_market_x/shared/components/lists/settings_list_item.dart';
 import 'package:sse_market_x/shared/components/media/cached_image.dart';
+import 'package:sse_market_x/shared/components/media/default_avatar.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
 import 'package:sse_market_x/views/profile/browse_history_page.dart';
 import 'package:sse_market_x/views/profile/edit_profile_page.dart';
@@ -169,14 +170,19 @@ class _MyPageState extends State<MyPage> {
               ),
             ),
           ),
-          alignment: Alignment.centerLeft,
-          child: Text(
-            '我的',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: context.textPrimaryColor,
-            ),
+          child: Row(
+            children: [
+              Text(
+                '我的',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: context.textPrimaryColor,
+                ),
+              ),
+              const Spacer(),
+              const ThemeModeToggleButton(),
+            ],
           ),
         );
 
@@ -222,8 +228,19 @@ class _MyPageState extends State<MyPage> {
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(18),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF1E3A8A), Color(0xFF2563EB)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF2563EB).withOpacity(0.25),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: Material(
         color: Colors.transparent,
@@ -241,14 +258,14 @@ class _MyPageState extends State<MyPage> {
               _loadUser();
             }
           },
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(18),
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(18),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 _buildAvatar(context),
-                const SizedBox(width: 16),
+                const SizedBox(width: 14),
                 Expanded(child: _buildUserTextsAndExp(context)),
               ],
             ),
@@ -260,28 +277,34 @@ class _MyPageState extends State<MyPage> {
 
   Widget _buildAvatar(BuildContext context) {
     final hasAvatar = _user?.avatar.isNotEmpty ?? false;
-    final defaultAvatar = SvgPicture.asset(
-      'assets/icons/default_avatar.svg',
-      fit: BoxFit.cover,
+    final defaultAvatar = DefaultAvatar(
+      userId: _user?.userId,
+      seed: (_user != null && _user!.phone.isNotEmpty)
+          ? _user!.phone
+          : _user?.name,
+      width: 64,
+      height: 64,
     );
     return Container(
-      width: 60,
-      height: 60,
+      width: 68,
+      height: 68,
+      padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: context.backgroundColor,
+        color: Colors.white.withOpacity(0.85),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: hasAvatar
-          ? CachedImage(
-              imageUrl: _user!.avatar,
-              width: 60,
-              height: 60,
-              fit: BoxFit.cover,
-              category: CacheCategory.avatar,
-              errorWidget: defaultAvatar,
-            )
-          : defaultAvatar,
+      child: ClipOval(
+        child: hasAvatar
+            ? CachedImage(
+                imageUrl: _user!.avatar,
+                width: 64,
+                height: 64,
+                fit: BoxFit.cover,
+                category: CacheCategory.avatar,
+                errorWidget: defaultAvatar,
+              )
+            : defaultAvatar,
+      ),
     );
   }
 
@@ -290,6 +313,7 @@ class _MyPageState extends State<MyPage> {
     final score = _user?.score ?? 0;
     final levelName = LevelUtils.getDisplayTitle(score, _user?.customTitle ?? '');
     final nextExp = LevelUtils.getNextLevelExp(score);
+    final isMaxLevel = score >= 5000;
     final progress = LevelUtils.getExpProgressPercent(score);
     final intro = _user?.intro ?? '';
 
@@ -297,25 +321,41 @@ class _MyPageState extends State<MyPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Text(
-              name,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: context.textPrimaryColor,
+            Flexible(
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                  letterSpacing: 0.2,
+                ),
               ),
             ),
             const SizedBox(width: 6),
-            Text(
-              levelName,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-                color: LevelUtils.getLevelColor(score),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(999),
               ),
+              child: Text(
+                levelName,
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+            const Spacer(),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: Colors.white.withOpacity(0.75),
             ),
           ],
         ),
@@ -323,34 +363,50 @@ class _MyPageState extends State<MyPage> {
           const SizedBox(height: 4),
           Text(
             intro,
-            maxLines: 3,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 12,
-              color: context.textSecondaryColor,
+              color: Colors.white.withOpacity(0.78),
               height: 1.4,
             ),
           ),
         ],
-        const SizedBox(height: 8),
-        Text(
-          '经验: $score / $nextExp',
-          style: TextStyle(fontSize: 12, color: context.textSecondaryColor),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            const Icon(Icons.bolt_rounded, size: 15, color: Colors.white),
+            const SizedBox(width: 2),
+            Text(
+              isMaxLevel ? '$score' : '$score / $nextExp',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+            const Spacer(),
+            Text(
+              isMaxLevel ? '已满级' : '下一级 ${LevelUtils.getNextLevelName(score)}',
+              style: TextStyle(
+                fontSize: 10.5,
+                color: Colors.white.withOpacity(0.7),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
         ClipRRect(
-          borderRadius: BorderRadius.circular(3),
-          child: LinearProgressIndicator(
-            value: progress,
-            minHeight: 6,
-            backgroundColor: context.dividerColor,
-            valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFFF4D4D)),
+          borderRadius: BorderRadius.circular(999),
+          child: Stack(
+            children: [
+              Container(height: 6, color: Colors.white.withOpacity(0.22)),
+              FractionallySizedBox(
+                widthFactor: progress.clamp(0.0, 1.0),
+                child: Container(height: 6, color: Colors.white),
+              ),
+            ],
           ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          '下一级: ${LevelUtils.getNextLevelName(score)}',
-          style: TextStyle(fontSize: 12, color: context.textSecondaryColor),
         ),
       ],
     );

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:sse_market_x/core/utils/time_utils.dart';
 import 'package:sse_market_x/shared/components/media/cached_image.dart';
+import 'package:sse_market_x/shared/components/media/default_avatar.dart';
 import 'package:sse_market_x/core/services/media_cache_service.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
 
@@ -173,14 +173,16 @@ class ShareImageWidget extends StatelessWidget {
                         height: 44,
                         fit: BoxFit.cover,
                         category: CacheCategory.avatar,
-                        errorWidget: SvgPicture.asset(
-                          'assets/icons/default_avatar.svg',
-                          fit: BoxFit.cover,
+                        errorWidget: DefaultAvatar(
+                          seed: authorName,
+                          width: 44,
+                          height: 44,
                         ),
                       )
-                    : SvgPicture.asset(
-                        'assets/icons/default_avatar.svg',
-                        fit: BoxFit.cover,
+                    : DefaultAvatar(
+                        seed: authorName,
+                        width: 44,
+                        height: 44,
                       ),
               ),
               const SizedBox(width: 12),

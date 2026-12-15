@@ -11,6 +11,7 @@ class UserModel {
   final bool emailPush;
   final String profileBannerUrl;
   final int profileBannerOpacity;
+  final bool hideProfilePosts;
 
   const UserModel({
     required this.userId,
@@ -25,6 +26,7 @@ class UserModel {
     this.emailPush = false,
     this.profileBannerUrl = '',
     this.profileBannerOpacity = 100,
+    this.hideProfilePosts = false,
   });
 
   factory UserModel.empty() {
@@ -96,6 +98,7 @@ class UserModel {
           ['profileBannerUrl', 'ProfileBannerUrl', 'profile_banner_url']),
       profileBannerOpacity: _readInt(
           ['profileBannerOpacity', 'ProfileBannerOpacity', 'profile_banner_opacity']),
+      hideProfilePosts: _readBool(['hideProfilePosts', 'HideProfilePosts']),
     );
   }
 
@@ -112,6 +115,7 @@ class UserModel {
     bool? emailPush,
     String? profileBannerUrl,
     int? profileBannerOpacity,
+    bool? hideProfilePosts,
   }) {
     return UserModel(
       userId: userId ?? this.userId,
@@ -126,6 +130,7 @@ class UserModel {
       emailPush: emailPush ?? this.emailPush,
       profileBannerUrl: profileBannerUrl ?? this.profileBannerUrl,
       profileBannerOpacity: profileBannerOpacity ?? this.profileBannerOpacity,
+      hideProfilePosts: hideProfilePosts ?? this.hideProfilePosts,
     );
   }
 
@@ -141,6 +146,7 @@ class UserModel {
       'Intro': intro,
       'customTitle': customTitle,
       'emailpush': emailPush,
+      'hideProfilePosts': hideProfilePosts,
     };
   }
 }

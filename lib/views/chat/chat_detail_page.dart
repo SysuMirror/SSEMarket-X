@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:sse_market_x/core/api/api_service.dart';
 import 'package:sse_market_x/core/models/chat_message_model.dart';
 import 'package:sse_market_x/core/models/user_model.dart';
@@ -9,6 +8,7 @@ import 'package:sse_market_x/core/services/websocket_service.dart';
 import 'package:sse_market_x/core/services/media_cache_service.dart';
 import 'package:sse_market_x/shared/components/inputs/emoji_picker.dart';
 import 'package:sse_market_x/shared/components/media/cached_image.dart';
+import 'package:sse_market_x/shared/components/media/default_avatar.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
 
 class ChatDetailPage extends StatefulWidget {
@@ -445,7 +445,13 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (!isMe) ...[
-            _buildAvatar(widget.targetUser.avatar),
+            _buildAvatar(
+              widget.targetUser.avatar,
+              userId: widget.targetUser.userId,
+              seed: widget.targetUser.phone.isNotEmpty
+                  ? widget.targetUser.phone
+                  : widget.targetUser.name,
+            ),
             const SizedBox(width: 8),
           ],
           Flexible(
@@ -473,7 +479,13 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
           ),
           if (isMe) ...[
             const SizedBox(width: 8),
-            _buildAvatar(_currentUser?.avatar ?? ''),
+            _buildAvatar(
+              _currentUser?.avatar ?? '',
+              userId: _currentUser?.userId,
+              seed: (_currentUser != null && _currentUser!.phone.isNotEmpty)
+                  ? _currentUser!.phone
+                  : _currentUser?.name,
+            ),
           ],
         ],
       ),
@@ -541,10 +553,12 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
     );
   }
 
-  Widget _buildAvatar(String avatarUrl) {
-    final defaultAvatar = SvgPicture.asset(
-      'assets/icons/default_avatar.svg',
-      fit: BoxFit.cover,
+  Widget _buildAvatar(String avatarUrl, {int? userId, String? seed}) {
+    final defaultAvatar = DefaultAvatar(
+      userId: userId,
+      seed: seed,
+      width: 32,
+      height: 32,
     );
 
     return Container(

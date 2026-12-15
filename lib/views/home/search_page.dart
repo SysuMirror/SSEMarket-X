@@ -12,6 +12,7 @@ import 'package:sse_market_x/shared/components/loading/skeleton_loader.dart';
 import 'package:sse_market_x/shared/components/loading/loading_indicator.dart';
 import 'package:sse_market_x/shared/components/cards/post_card.dart';
 import 'package:sse_market_x/shared/components/media/cached_image.dart';
+import 'package:sse_market_x/shared/components/media/default_avatar.dart';
 import 'package:sse_market_x/shared/components/overlays/custom_dialog.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
 import 'package:sse_market_x/views/profile/user_profile_page.dart';
@@ -525,13 +526,12 @@ class _SearchPageState extends State<SearchPage> {
     return hash;
   }
 
-  Widget _buildDefaultUserAvatar() {
-    return Container(
+  Widget _buildDefaultUserAvatar(UserSearchUser user) {
+    return DefaultAvatar(
+      userId: user.userID,
+      seed: user.name,
       width: 42,
       height: 42,
-      color: context.backgroundColor,
-      alignment: Alignment.center,
-      child: Icon(Icons.person, size: 22, color: context.textSecondaryColor),
     );
   }
 
@@ -732,9 +732,9 @@ class _SearchPageState extends State<SearchPage> {
                           height: 42,
                           fit: BoxFit.cover,
                           category: CacheCategory.avatar,
-                          errorWidget: _buildDefaultUserAvatar(),
+                          errorWidget: _buildDefaultUserAvatar(user),
                         )
-                      : _buildDefaultUserAvatar(),
+                      : _buildDefaultUserAvatar(user),
                 ),
               ),
               const SizedBox(width: 10),

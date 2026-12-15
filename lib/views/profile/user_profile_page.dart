@@ -2,10 +2,10 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:sse_market_x/core/api/api_service.dart';
 import 'package:sse_market_x/core/models/badge_model.dart';
+import 'package:sse_market_x/core/models/post_model.dart';
 import 'package:sse_market_x/core/models/user_model.dart';
 import 'package:sse_market_x/core/services/storage_service.dart';
 import 'package:sse_market_x/core/services/worn_badge_service.dart';
@@ -13,10 +13,14 @@ import 'package:sse_market_x/core/utils/level_utils.dart';
 import 'package:sse_market_x/core/services/media_cache_service.dart';
 import 'package:sse_market_x/shared/components/badges/worn_badge_image.dart';
 import 'package:sse_market_x/shared/components/media/cached_image.dart';
+import 'package:sse_market_x/shared/components/media/default_avatar.dart';
 import 'package:sse_market_x/shared/components/loading/skeleton_loader.dart';
 import 'package:sse_market_x/shared/components/utils/snackbar_helper.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
+import 'package:sse_market_x/shared/components/cards/post_card.dart';
 import 'package:sse_market_x/views/chat/chat_detail_page.dart';
+import 'package:sse_market_x/views/post/post_detail_page.dart';
+import 'package:sse_market_x/views/profile/edit_profile_page.dart';
 
 class UserProfilePage extends StatefulWidget {
   final ApiService apiService;
@@ -50,6 +54,23 @@ class _UserProfilePageState extends State<UserProfilePage> {
   double _bannerRatio = 0;
   String _bannerRatioUrl = '';
 
+  // 主页动态（历史发帖）
+  static const int _profilePageSize = 10;
+  final ScrollController _scrollController = ScrollController();
+  List<PostModel> _profilePosts = <PostModel>[];
+  bool _profilePostsLoading = false;
+  bool _profileHasMore = true;
+  int _profileOffset = 0;
+  int _profileTotal = 0;
+  bool _profilePostsStarted = false;
+
+  bool get _showPostHistory {
+    final user = _user;
+    if (user == null || user.userId <= 0) return false;
+    if (_isSelf) return true;
+    return !user.hideProfilePosts;
+  }
+
   bool get _isSelf {
     final current = StorageService().user;
     return current != null &&
@@ -61,7 +82,23 @@ class _UserProfilePageState extends State<UserProfilePage> {
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onProfileScroll);
     _loadUserInfo();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onProfileScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onProfileScroll() {
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    if (pos.pixels >= pos.maxScrollExtent - 240) {
+      _loadMoreProfilePosts();
+    }
   }
 
   Future<void> _loadUserInfo() async {
@@ -75,6 +112,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
           _isLoading = false;
         });
         _loadBadges();
+        _resetAndLoadProfilePosts();
       }
     } else {
       // Use ID to get detailed info
@@ -85,8 +123,226 @@ class _UserProfilePageState extends State<UserProfilePage> {
           _isLoading = false;
         });
         _loadBadges();
+        _resetAndLoadProfilePosts();
       }
     }
+  }
+
+  Future<void> _resetAndLoadProfilePosts() async {
+    if (!mounted) return;
+    setState(() {
+      _profilePosts = <PostModel>[];
+      _profileOffset = 0;
+      _profileTotal = 0;
+      _profileHasMore = true;
+      _profilePostsLoading = false;
+      _profilePostsStarted = true;
+    });
+    if (!_showPostHistory) return;
+    final userId = _user?.userId ?? 0;
+    if (userId <= 0) return;
+    final total = await widget.apiService.fetchUserProfilePostNum(userId);
+    if (!mounted) return;
+    setState(() => _profileTotal = total);
+    if (total == 0) {
+      setState(() => _profileHasMore = false);
+      return;
+    }
+    await _loadMoreProfilePosts();
+  }
+
+  Future<void> _loadMoreProfilePosts() async {
+    if (_profilePostsLoading || !_profileHasMore || !_showPostHistory) return;
+    final userId = _user?.userId ?? 0;
+    if (userId <= 0) return;
+    setState(() => _profilePostsLoading = true);
+    final batch = await widget.apiService.fetchUserProfilePosts(
+      targetUserID: userId,
+      limit: _profilePageSize,
+      offset: _profileOffset,
+    );
+    if (!mounted) return;
+    setState(() {
+      _profilePosts = <PostModel>[..._profilePosts, ...batch];
+      _profileOffset += batch.length;
+      _profilePostsLoading = false;
+      _profileHasMore = batch.length >= _profilePageSize &&
+          (_profileTotal <= 0 || _profilePosts.length < _profileTotal);
+    });
+  }
+
+  void _openProfilePost(PostModel post) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PostDetailPage(
+          postId: post.id,
+          apiService: widget.apiService,
+          initialPost: post,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProfilePostsSection() {
+    final isSelf = _isSelf;
+    if (!_showPostHistory) {
+      return Container(
+        margin: const EdgeInsets.only(top: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 28),
+        decoration: BoxDecoration(
+          color: context.surfaceColor,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          children: [
+            Icon(Icons.visibility_off_outlined,
+                size: 32, color: context.textTertiaryColor),
+            const SizedBox(height: 8),
+            Text(
+              '发帖记录已隐藏',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: context.textPrimaryColor,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '该用户关闭了动态展示',
+              style: TextStyle(fontSize: 12, color: context.textTertiaryColor),
+            ),
+          ],
+        ),
+      );
+    }
+    final title = isSelf ? '我的动态' : 'TA 的动态';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+          child: Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: const Icon(
+                  Icons.dynamic_feed_rounded,
+                  size: 16,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: context.textPrimaryColor,
+                ),
+              ),
+              if (_profileTotal > 0) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: context.surfaceColor,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '$_profileTotal 条',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: context.textSecondaryColor,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (!_profilePostsStarted ||
+            (_profilePostsLoading && _profilePosts.isEmpty))
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          )
+        else if (_profilePosts.isEmpty)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 28),
+            decoration: BoxDecoration(
+              color: context.surfaceColor,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              children: [
+                Icon(Icons.notes_rounded,
+                    size: 32, color: context.textTertiaryColor),
+                const SizedBox(height: 8),
+                Text(
+                  '还没有帖子',
+                  style:
+                      TextStyle(fontSize: 13, color: context.textTertiaryColor),
+                ),
+              ],
+            ),
+          )
+        else ...[
+          for (final post in _profilePosts)
+            PostCard(
+              post: post,
+              isDense: true,
+              onTap: () => _openProfilePost(post),
+              onLikeTap: () => widget.apiService
+                  .likePost(post.id, StorageService().user?.phone ?? ''),
+            ),
+          if (_profilePostsLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 14),
+              child: Center(
+                child: SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            ),
+          if (_profileHasMore && !_profilePostsLoading)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Center(
+                child: TextButton(
+                  onPressed: _loadMoreProfilePosts,
+                  child: const Text('加载更多', style: TextStyle(fontSize: 13)),
+                ),
+              ),
+            )
+          else if (!_profileHasMore && _profilePosts.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Center(
+                child: Text(
+                  '已经到底啦',
+                  style: TextStyle(
+                      fontSize: 12, color: context.textTertiaryColor),
+                ),
+              ),
+            ),
+        ],
+      ],
+    );
   }
 
   Future<void> _loadBadges() async {
@@ -152,19 +408,22 @@ class _UserProfilePageState extends State<UserProfilePage> {
       backgroundColor: context.backgroundColor,
       appBar: AppBar(
         backgroundColor: context.surfaceColor,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         elevation: 0,
         automaticallyImplyLeading: false,
         leading: widget.isEmbedded
             ? null
             : IconButton(
-                icon: Icon(Icons.arrow_back, color: context.textPrimaryColor),
+                icon: Icon(Icons.arrow_back_ios_new_rounded,
+                    size: 18, color: context.textPrimaryColor),
                 onPressed: () => Navigator.of(context).pop(),
               ),
         title: Text(
-          '用户详情',
+          '个人主页',
           style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
             color: context.textPrimaryColor,
           ),
         ),
@@ -176,38 +435,37 @@ class _UserProfilePageState extends State<UserProfilePage> {
           : _user == null || _user!.userId == 0
               ? const Center(child: Text('获取用户信息失败'))
               : SingleChildScrollView(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.only(bottom: 18),
                   child: Column(
                     children: [
                       _buildBanner(),
-                      _buildUserInfoCard(context),
-                      if (_user != null && _user!.userId > 0)
-                        _buildBadgeWall(),
-                      const SizedBox(height: 24),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: SizedBox(
-                          width: double.infinity,
-                          height: 48,
-                          child: ElevatedButton.icon(
-                            onPressed: _handleStartChat,
-                            icon: const Icon(Icons.chat_bubble_outline,
-                                color: Colors.white),
-                            label: const Text(
-                              '发私信',
-                              style: TextStyle(
-                                fontSize: 16,
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600,
+                      Transform.translate(
+                        offset: const Offset(0, -24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 16),
+                              child: Column(
+                                children: [
+                                  _buildUserInfoCard(context),
+                                  if (_user != null && _user!.userId > 0) ...[
+                                    const SizedBox(height: 10),
+                                    _buildBadgeWall(),
+                                  ],
+                                ],
                               ),
                             ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+                            const SizedBox(height: 2),
+                            if (_user != null && _user!.userId > 0)
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 4),
+                                child: _buildProfilePostsSection(),
                               ),
-                              elevation: 0,
-                            ),
-                          ),
+                          ],
                         ),
                       ),
                     ],
@@ -255,10 +513,38 @@ class _UserProfilePageState extends State<UserProfilePage> {
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF1E3A5F), Color(0xFF2B5A8C), Color(0xFF3B78B0)],
+          colors: [Color(0xFF1D4ED8), Color(0xFF2563EB), Color(0xFF38BDF8)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -34,
+            top: -34,
+            child: Container(
+              width: 130,
+              height: 130,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withOpacity(0.09),
+              ),
+            ),
+          ),
+          Positioned(
+            left: -28,
+            bottom: -46,
+            child: Container(
+              width: 150,
+              height: 150,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withOpacity(0.07),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -305,13 +591,13 @@ class _UserProfilePageState extends State<UserProfilePage> {
     final ratio = url.isEmpty
         ? 0.0
         : (_bannerRatioCache[url] ?? _bannerRatio);
-    final clampedRatio = ratio > 0 ? ratio.clamp(1.5, 2.6) : 16 / 9;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: AspectRatio(
-          aspectRatio: clampedRatio,
+    final clampedRatio = url.isEmpty
+        ? 3.0
+        : (ratio > 0 ? ratio.clamp(2.0, 3.0) : 2.6);
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
+      child: AspectRatio(
+        aspectRatio: clampedRatio.toDouble(),
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -354,7 +640,6 @@ class _UserProfilePageState extends State<UserProfilePage> {
             ],
           ),
         ),
-      ),
     );
   }
 
@@ -627,43 +912,96 @@ class _UserProfilePageState extends State<UserProfilePage> {
       return const SizedBox.shrink();
     }
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
         color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(context.isDark ? 0.28 : 0.06),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.military_tech_outlined,
-                  size: 18, color: context.textSecondaryColor),
-              const SizedBox(width: 6),
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF59E0B).withOpacity(0.14),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: const Icon(
+                  Icons.workspace_premium_rounded,
+                  size: 16,
+                  color: Color(0xFFD97706),
+                ),
+              ),
+              const SizedBox(width: 8),
               Text(
                 '勋章墙',
                 style: TextStyle(
                   fontSize: 15,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                   color: context.textPrimaryColor,
                 ),
               ),
+              if (displayed.isNotEmpty) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: context.backgroundColor,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '${displayed.length}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: context.textSecondaryColor,
+                    ),
+                  ),
+                ),
+              ],
               const Spacer(),
               if (isSelf && state != null)
-                TextButton(
-                  onPressed: _openBadgeManager,
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(0, 30),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                GestureDetector(
+                  onTap: _openBadgeManager,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.tune_rounded,
+                            size: 13, color: AppColors.primary),
+                        SizedBox(width: 3),
+                        Text(
+                          '管理',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  child: const Text('管理', style: TextStyle(fontSize: 13)),
                 ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 12),
           if (_badgesLoading)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
@@ -676,14 +1014,22 @@ class _UserProfilePageState extends State<UserProfilePage> {
               ),
             )
           else if (displayed.isEmpty)
-            Text(
-              isSelf && state == null ? '勋章加载失败' : '还没有获得勋章',
-              style: TextStyle(fontSize: 12, color: context.textTertiaryColor),
+            Row(
+              children: [
+                Icon(Icons.emoji_events_outlined,
+                    size: 18, color: context.textTertiaryColor),
+                const SizedBox(width: 6),
+                Text(
+                  isSelf && state == null ? '勋章加载失败' : '还没有获得勋章',
+                  style: TextStyle(
+                      fontSize: 12, color: context.textTertiaryColor),
+                ),
+              ],
             )
           else
             Wrap(
-              spacing: 14,
-              runSpacing: 12,
+              spacing: 10,
+              runSpacing: 10,
               children: [for (final b in displayed) _buildBadgeTile(b)],
             ),
         ],
@@ -697,30 +1043,43 @@ class _UserProfilePageState extends State<UserProfilePage> {
           ? '${badge.name}：${badge.description}'
           : badge.name,
       child: SizedBox(
-        width: 56,
+        width: 64,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CachedImage(
-              imageUrl: badge.imageURL,
-              width: 44,
-              height: 44,
-              fit: BoxFit.contain,
-              category: CacheCategory.other,
-              errorWidget: Icon(
-                Icons.workspace_premium_outlined,
-                size: 40,
-                color: context.textTertiaryColor,
+            Container(
+              width: 56,
+              height: 56,
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: context.backgroundColor,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: context.dividerColor.withOpacity(0.35),
+                ),
+              ),
+              child: CachedImage(
+                imageUrl: badge.imageURL,
+                width: 42,
+                height: 42,
+                fit: BoxFit.contain,
+                category: CacheCategory.other,
+                errorWidget: Icon(
+                  Icons.workspace_premium_outlined,
+                  size: 38,
+                  color: context.textTertiaryColor,
+                ),
               ),
             ),
-            const SizedBox(height: 3),
+            const SizedBox(height: 4),
             Text(
               badge.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 10,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w500,
                 color: context.textSecondaryColor,
               ),
             ),
@@ -951,19 +1310,208 @@ class _UserProfilePageState extends State<UserProfilePage> {
   }
 
   Widget _buildUserInfoCard(BuildContext context) {
+    final user = _user!;
+    final score = user.score;
+    final nextExp = LevelUtils.getNextLevelExp(score);
+    final isMaxLevel = score >= 5000;
+    final progress = LevelUtils.getExpProgressPercent(score);
+    final levelName = LevelUtils.getDisplayTitle(score, user.customTitle);
+    final levelColor = LevelUtils.getLevelColor(score);
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(context.isDark ? 0.32 : 0.08),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildAvatar(),
-          const SizedBox(width: 16),
-          Expanded(child: _buildUserTextsAndExp()),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildAvatar(),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            user.name.isNotEmpty ? user.name : '匿名用户',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              color: context.textPrimaryColor,
+                              letterSpacing: 0.2,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        WornBadgeImage(userId: user.userId, size: 20),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _buildPill(
+                          text: levelName,
+                          color: levelColor,
+                          icon: Icons.workspace_premium_rounded,
+                        ),
+                        if (user.identity == 'teacher')
+                          _buildPill(
+                            text: '教师',
+                            color:
+                                LevelUtils.getIdentityBackgroundColor('teacher'),
+                            icon: Icons.school_rounded,
+                          ),
+                        if (user.identity == 'organization')
+                          _buildPill(
+                            text: '组织',
+                            color: LevelUtils.getIdentityBackgroundColor(
+                                'organization'),
+                            icon: Icons.verified_rounded,
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      user.intro.isNotEmpty ? user.intro : '这个人很懒，还没有写简介',
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.45,
+                        color: user.intro.isNotEmpty
+                            ? context.textSecondaryColor
+                            : context.textTertiaryColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: _buildCompactActionButton(),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+            decoration: BoxDecoration(
+              color: context.backgroundColor,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.bolt_rounded,
+                        size: 16, color: AppColors.primary),
+                    const SizedBox(width: 4),
+                    Text(
+                      '经验值',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: context.textSecondaryColor,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      isMaxLevel ? '$score' : '$score / $nextExp',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: context.textPrimaryColor,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: Stack(
+                    children: [
+                      Container(
+                        height: 8,
+                        color: context.dividerColor.withOpacity(0.45),
+                      ),
+                      FractionallySizedBox(
+                        widthFactor: progress.clamp(0.0, 1.0),
+                        child: Container(
+                          height: 8,
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Color(0xFF2563EB), Color(0xFF38BDF8)],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  isMaxLevel
+                      ? '已达到最高等级'
+                      : '下一级：${LevelUtils.getNextLevelName(score)}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: context.textTertiaryColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPill({
+    required String text,
+    required Color color,
+    IconData? icon,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 12, color: color),
+            const SizedBox(width: 3),
+          ],
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
         ],
       ),
     );
@@ -971,45 +1519,73 @@ class _UserProfilePageState extends State<UserProfilePage> {
 
   Widget _buildAvatar() {
     final hasAvatar = _user!.avatar.isNotEmpty;
-    final defaultAvatar = SvgPicture.asset(
-      'assets/icons/default_avatar.svg',
-      fit: BoxFit.cover,
+    final defaultAvatar = DefaultAvatar(
+      userId: _user?.userId,
+      seed: (_user != null && _user!.phone.isNotEmpty)
+          ? _user!.phone
+          : _user?.name,
+      width: 70,
+      height: 70,
     );
     return SizedBox(
-      width: 64,
-      height: 64,
+      width: 76,
+      height: 76,
       child: Stack(
+        clipBehavior: Clip.none,
         children: [
           Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
+            decoration: const BoxDecoration(
               shape: BoxShape.circle,
-              color: context.backgroundColor,
+              gradient: LinearGradient(
+                colors: [Color(0xFF60A5FA), Color(0xFF2563EB)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
             ),
-            clipBehavior: Clip.antiAlias,
-            child: hasAvatar
-                ? CachedImage(
-                    imageUrl: _user!.avatar,
-                    width: 64,
-                    height: 64,
-                    fit: BoxFit.cover,
-                    category: CacheCategory.avatar,
-                    errorWidget: defaultAvatar,
-                  )
-                : defaultAvatar,
           ),
-          if (_user!.identity == 'teacher' || _user!.identity == 'organization')
+          Positioned(
+            left: 3,
+            top: 3,
+            right: 3,
+            bottom: 3,
+            child: Container(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: context.surfaceColor,
+              ),
+              child: ClipOval(
+                child: hasAvatar
+                    ? CachedImage(
+                        imageUrl: _user!.avatar,
+                        width: 70,
+                        height: 70,
+                        fit: BoxFit.cover,
+                        category: CacheCategory.avatar,
+                        errorWidget: defaultAvatar,
+                      )
+                    : defaultAvatar,
+              ),
+            ),
+          ),
+          if (_user!.identity == 'teacher' ||
+              _user!.identity == 'organization')
             Positioned(
               right: 0,
               bottom: 0,
               child: Container(
-                width: 18,
-                height: 18,
+                width: 22,
+                height: 22,
                 decoration: BoxDecoration(
                   color: LevelUtils.getIdentityBackgroundColor(_user!.identity),
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 2),
+                  border: Border.all(color: context.surfaceColor, width: 2),
+                ),
+                child: Icon(
+                  _user!.identity == 'teacher'
+                      ? Icons.school_rounded
+                      : Icons.verified_rounded,
+                  size: 11,
+                  color: Colors.white,
                 ),
               ),
             ),
@@ -1018,71 +1594,61 @@ class _UserProfilePageState extends State<UserProfilePage> {
     );
   }
 
-  Widget _buildUserTextsAndExp() {
-    final score = _user!.score;
-    final levelName = LevelUtils.getDisplayTitle(score, _user?.customTitle ?? '');
-    final nextExp = LevelUtils.getNextLevelExp(score);
-    final progress = LevelUtils.getExpProgressPercent(score);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Text(
-              _user!.name,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: context.textPrimaryColor,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              levelName,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-                color: LevelUtils.getLevelColor(score),
-              ),
-            ),
-            if (_user!.userId > 0) ...[
-              const SizedBox(width: 4),
-              WornBadgeImage(userId: _user!.userId, size: 18),
-            ],
-          ],
+  Widget _buildCompactActionButton() {
+    final isSelf = _isSelf;
+    return Material(
+      color: Colors.transparent,
+      child: Ink(
+        decoration: BoxDecoration(
+          color: AppColors.primary,
+          borderRadius: BorderRadius.circular(999),
         ),
-        const SizedBox(height: 4),
-        Text(
-          _user!.intro.isNotEmpty ? _user!.intro : '暂无简介',
-          maxLines: 3,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 13,
-            color: context.textSecondaryColor,
-            height: 1.4,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: isSelf ? _handleEditProfile : _handleStartChat,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  isSelf
+                      ? Icons.edit_outlined
+                      : Icons.chat_bubble_outline_rounded,
+                  size: 14,
+                  color: Colors.white,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  isSelf ? '编辑' : '私信',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: 12),
-        // Experience Bar
-        ClipRRect(
-          borderRadius: BorderRadius.circular(3),
-          child: LinearProgressIndicator(
-            value: progress,
-            minHeight: 6,
-            backgroundColor: context.dividerColor,
-            valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFFF4D4D)),
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          '经验：$score / $nextExp',
-          style: TextStyle(fontSize: 12, color: context.textSecondaryColor),
-        ),
-      ],
+      ),
     );
+  }
+
+  Future<void> _handleEditProfile() async {
+    final user = _user;
+    if (user == null) return;
+    final result = await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => EditProfilePage(
+          apiService: widget.apiService,
+          initialUser: user,
+        ),
+      ),
+    );
+    if (result == true) {
+      _loadUserInfo();
+    }
   }
 
   /// 用户资料骨架屏

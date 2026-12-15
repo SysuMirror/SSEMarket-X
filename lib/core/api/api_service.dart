@@ -312,6 +312,77 @@ class ApiService {
     return const PostsFeedResult(posts: <PostModel>[]);
   }
 
+  /// 个人主页动态列表（POST /auth/userProfilePosts，直接返回帖子数组）。
+  Future<List<PostModel>> fetchUserProfilePosts({
+    required int targetUserID,
+    int limit = 15,
+    int offset = 0,
+  }) async {
+    if (token.isEmpty || targetUserID <= 0) return <PostModel>[];
+    try {
+      final response = await _client.post(
+        Uri.parse('$_baseUrl/auth/userProfilePosts'),
+        headers: <String, String>{
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+        body: jsonEncode(<String, dynamic>{
+          'targetUserID': targetUserID,
+          'limit': limit,
+          'offset': offset,
+        }),
+      );
+      if (response.statusCode != 200) return <PostModel>[];
+      final dynamic json = jsonDecode(response.body);
+      if (json is List) {
+        return json
+            .whereType<Map>()
+            .map((e) => PostModel.fromDynamic(Map<String, dynamic>.from(e)))
+            .toList();
+      }
+      if (json is Map && json['data'] is List) {
+        return (json['data'] as List)
+            .whereType<Map>()
+            .map((e) => PostModel.fromDynamic(Map<String, dynamic>.from(e)))
+            .toList();
+      }
+      return <PostModel>[];
+    } catch (e) {
+      print('获取用户主页帖子失败: $e');
+      return <PostModel>[];
+    }
+  }
+
+  /// 个人主页可展示的发帖总数（POST /auth/userProfilePostNum）。
+  Future<int> fetchUserProfilePostNum(int targetUserID) async {
+    if (token.isEmpty || targetUserID <= 0) return 0;
+    try {
+      final response = await _client.post(
+        Uri.parse('$_baseUrl/auth/userProfilePostNum'),
+        headers: <String, String>{
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+        body: jsonEncode(<String, dynamic>{'targetUserID': targetUserID}),
+      );
+      if (response.statusCode != 200) return 0;
+      final dynamic json = jsonDecode(response.body);
+      if (json is Map) {
+        final raw = json['Postcount'] ?? json['postcount'] ?? json['data'];
+        if (raw is int) return raw;
+        if (raw is num) return raw.toInt();
+        if (raw is Map) {
+          final inner = raw['Postcount'] ?? raw['postcount'];
+          if (inner is num) return inner.toInt();
+        }
+      }
+      return 0;
+    } catch (e) {
+      print('获取用户主页帖子数失败: $e');
+      return 0;
+    }
+  }
+
   /// 读取推荐流设置（GET /auth/recommendation/settings）。
   Future<RecommendationSettings?> getRecommendationSettings() async {
     if (token.isEmpty) return null;

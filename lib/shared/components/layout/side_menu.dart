@@ -8,6 +8,7 @@ import 'package:sse_market_x/core/services/websocket_service.dart';
 import 'package:sse_market_x/core/utils/level_utils.dart';
 import 'package:sse_market_x/core/services/media_cache_service.dart';
 import 'package:sse_market_x/shared/components/media/cached_image.dart';
+import 'package:sse_market_x/shared/components/media/default_avatar.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
 import 'package:sse_market_x/core/services/notice_service.dart';
 
@@ -167,11 +168,24 @@ class _SideMenuState extends State<SideMenu> {
                                 height: 40,
                                 fit: BoxFit.cover,
                                 category: CacheCategory.avatar,
-                                errorWidget: Icon(Icons.person,
-                                    color: context.textSecondaryColor),
+                                errorWidget: DefaultAvatar(
+                                  userId: user.userId,
+                                  seed: user.phone.isNotEmpty
+                                      ? user.phone
+                                      : user.name,
+                                  width: 40,
+                                  height: 40,
+                                ),
                               )
-                            : Icon(Icons.person,
-                                color: context.textSecondaryColor),
+                            : DefaultAvatar(
+                                userId: user?.userId,
+                                seed: (user?.phone.isNotEmpty == true
+                                        ? user!.phone
+                                        : user?.name) ??
+                                    '0',
+                                width: 40,
+                                height: 40,
+                              ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(

@@ -94,7 +94,7 @@ class CustomDialog extends StatelessWidget {
                   if (cancelText != null && confirmText != null)
                     Container(
                       width: 0.5,
-                      height: 52,
+                      height: 40,
                       color: context.dividerColor,
                     ),
                   // 确认按钮
@@ -142,7 +142,7 @@ class _DialogButton extends StatelessWidget {
           bottomRight: !isCancel ? const Radius.circular(16) : Radius.zero,
         ),
         child: Container(
-          height: 52,
+          height: 40,
           alignment: Alignment.center,
           child: Text(
             text,

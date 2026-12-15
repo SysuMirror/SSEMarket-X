@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:sse_market_x/core/models/user_model.dart';
 import 'package:sse_market_x/core/services/media_cache_service.dart';
 import 'package:sse_market_x/core/utils/level_utils.dart';
 import 'package:sse_market_x/shared/components/markdown/latex_markdown.dart';
 import 'package:sse_market_x/shared/components/media/cached_image.dart';
+import 'package:sse_market_x/shared/components/media/default_avatar.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
 
 /// 帖子预览卡片组件
@@ -91,14 +91,18 @@ class PostPreviewCard extends StatelessWidget {
                         height: 40,
                         fit: BoxFit.cover,
                         category: CacheCategory.avatar,
-                        errorWidget: SvgPicture.asset(
-                          'assets/icons/default_avatar.svg',
-                          fit: BoxFit.cover,
+                        errorWidget: DefaultAvatar(
+                          userId: user.userId,
+                          seed: user.phone.isNotEmpty ? user.phone : user.name,
+                          width: 40,
+                          height: 40,
                         ),
                       )
-                    : SvgPicture.asset(
-                        'assets/icons/default_avatar.svg',
-                        fit: BoxFit.cover,
+                    : DefaultAvatar(
+                        userId: user.userId,
+                        seed: user.phone.isNotEmpty ? user.phone : user.name,
+                        width: 40,
+                        height: 40,
                       ),
               ),
               // 身份标识

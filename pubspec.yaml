@@ -91,6 +91,7 @@ flutter:
   assets:
     - assets/icons/
     - assets/images/
+    - assets/images/default_avatars/
     - assets/legal/
     - assets/skins/
     - assets/skins/programmers-day-2026/bg-desktop.webp

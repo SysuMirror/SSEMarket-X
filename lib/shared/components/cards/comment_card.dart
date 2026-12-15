@@ -7,6 +7,7 @@ import 'package:sse_market_x/shared/components/markdown/latex_markdown.dart';
 import 'package:sse_market_x/core/services/media_cache_service.dart';
 import 'package:sse_market_x/shared/components/badges/worn_badge_image.dart';
 import 'package:sse_market_x/shared/components/media/cached_image.dart';
+import 'package:sse_market_x/shared/components/media/default_avatar.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
 
 /// 评论卡片组件
@@ -203,14 +204,22 @@ class _CommentCardState extends State<CommentCard> {
                       height: 36,
                       fit: BoxFit.cover,
                       category: CacheCategory.avatar,
-                      errorWidget: SvgPicture.asset(
-                        'assets/icons/default_avatar.svg',
-                        fit: BoxFit.cover,
+                      errorWidget: DefaultAvatar(
+                        userId: widget.comment.authorId,
+                        seed: widget.comment.authorPhone.isNotEmpty
+                            ? widget.comment.authorPhone
+                            : widget.comment.authorName,
+                        width: 36,
+                        height: 36,
                       ),
                     )
-                  : SvgPicture.asset(
-                      'assets/icons/default_avatar.svg',
-                      fit: BoxFit.cover,
+                  : DefaultAvatar(
+                      userId: widget.comment.authorId,
+                      seed: widget.comment.authorPhone.isNotEmpty
+                          ? widget.comment.authorPhone
+                          : widget.comment.authorName,
+                      width: 36,
+                      height: 36,
                     ),
             ),
             if (widget.comment.authorIdentity == 'teacher' ||
@@ -454,14 +463,22 @@ class _CommentCardState extends State<CommentCard> {
                             height: 28,
                             fit: BoxFit.cover,
                             category: CacheCategory.avatar,
-                            errorWidget: SvgPicture.asset(
-                              'assets/icons/default_avatar.svg',
-                              fit: BoxFit.cover,
+                            errorWidget: DefaultAvatar(
+                              userId: subComment.authorId,
+                              seed: subComment.authorPhone.isNotEmpty
+                                  ? subComment.authorPhone
+                                  : subComment.authorName,
+                              width: 28,
+                              height: 28,
                             ),
                           )
-                        : SvgPicture.asset(
-                            'assets/icons/default_avatar.svg',
-                            fit: BoxFit.cover,
+                        : DefaultAvatar(
+                            userId: subComment.authorId,
+                            seed: subComment.authorPhone.isNotEmpty
+                                ? subComment.authorPhone
+                                : subComment.authorName,
+                            width: 28,
+                            height: 28,
                           ),
                   ),
                   if (subComment.authorIdentity == 'teacher' ||

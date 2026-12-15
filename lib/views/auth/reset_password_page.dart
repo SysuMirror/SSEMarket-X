@@ -453,7 +453,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
         const SizedBox(height: 32),
         SizedBox(
           width: double.infinity,
-          height: 50,
+          height: 44,
           child: ElevatedButton(
             onPressed:
                 _emailController.text.trim().isNotEmpty ? _sendCode : null,
@@ -533,7 +533,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
           children: [
             Expanded(
               child: SizedBox(
-                height: 50,
+                height: 44,
                 child: OutlinedButton(
                   onPressed: _goBack,
                   style: OutlinedButton.styleFrom(
@@ -553,7 +553,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
             const SizedBox(width: 16),
             Expanded(
               child: SizedBox(
-                height: 50,
+                height: 44,
                 child: ElevatedButton(
                   onPressed:
                       _valiCodeController.text.isNotEmpty ? _verifyCode : null,
@@ -619,7 +619,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
           children: [
             Expanded(
               child: SizedBox(
-                height: 50,
+                height: 44,
                 child: OutlinedButton(
                   onPressed: _goBack,
                   style: OutlinedButton.styleFrom(
@@ -639,7 +639,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
             const SizedBox(width: 16),
             Expanded(
               child: SizedBox(
-                height: 50,
+                height: 44,
                 child: ElevatedButton(
                   onPressed: (_newPasswordController.text.length >= 10 &&
                           _confirmPasswordController.text.isNotEmpty)
@@ -689,7 +689,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
         ),
         const SizedBox(height: 8),
         SizedBox(
-          height: 50,
+          height: 44,
           child: TextField(
             controller: controller,
             obscureText: obscureText,
@@ -749,7 +749,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
         ),
         const SizedBox(height: 8),
         SizedBox(
-          height: 50,
+          height: 44,
           child: TextField(
             controller: controller,
             obscureText: obscureText,

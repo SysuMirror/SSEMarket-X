@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'dart:ui';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:sse_market_x/core/api/api_service.dart';
 import 'package:sse_market_x/core/models/notice_model.dart';
 import 'package:sse_market_x/core/utils/time_utils.dart';
 import 'package:sse_market_x/core/services/blur_effect_service.dart';
 import 'package:sse_market_x/core/services/media_cache_service.dart';
 import 'package:sse_market_x/shared/components/media/cached_image.dart';
+import 'package:sse_market_x/shared/components/media/default_avatar.dart';
 import 'package:sse_market_x/views/post/post_detail_page.dart';
 import 'package:sse_market_x/shared/components/loading/loading_indicator.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
@@ -399,14 +399,16 @@ class _NoticePageState extends State<NoticePage>
                           height: 40,
                           fit: BoxFit.cover,
                           category: CacheCategory.avatar,
-                          errorWidget: SvgPicture.asset(
-                            'assets/icons/default_avatar.svg',
-                            fit: BoxFit.cover,
+                          errorWidget: DefaultAvatar(
+                            seed: notice.senderName,
+                            width: 40,
+                            height: 40,
                           ),
                         )
-                      : SvgPicture.asset(
-                          'assets/icons/default_avatar.svg',
-                          fit: BoxFit.cover,
+                      : DefaultAvatar(
+                          seed: notice.senderName,
+                          width: 40,
+                          height: 40,
                         ),
                 ),
                 const SizedBox(width: 12),

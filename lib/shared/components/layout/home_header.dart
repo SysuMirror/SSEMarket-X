@@ -4,8 +4,10 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:sse_market_x/core/models/user_model.dart';
 import 'package:sse_market_x/core/services/media_cache_service.dart';
 import 'package:sse_market_x/core/services/blur_effect_service.dart';
+import 'package:sse_market_x/shared/components/layout/theme_mode_toggle_button.dart';
 import 'package:sse_market_x/shared/components/presence/presence_icon_button.dart';
 import 'package:sse_market_x/shared/components/media/cached_image.dart';
+import 'package:sse_market_x/shared/components/media/default_avatar.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
 
 class HomeHeader extends StatelessWidget {
@@ -99,11 +101,23 @@ class HomeHeader extends StatelessWidget {
                                 height: 32,
                                 fit: BoxFit.cover,
                                 category: CacheCategory.avatar,
-                                errorWidget: Icon(Icons.person,
-                                    size: 18, color: context.dividerColor),
+                                errorWidget: DefaultAvatar(
+                                  userId: user.userId,
+                                  seed: user.phone.isNotEmpty
+                                      ? user.phone
+                                      : user.name,
+                                  width: 32,
+                                  height: 32,
+                                ),
                               )
-                            : Icon(Icons.person,
-                                size: 18, color: context.dividerColor),
+                            : DefaultAvatar(
+                                userId: user.userId,
+                                seed: user.phone.isNotEmpty
+                                    ? user.phone
+                                    : user.name,
+                                width: 32,
+                                height: 32,
+                              ),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -149,6 +163,7 @@ class HomeHeader extends StatelessWidget {
                         color: context.textPrimaryColor,
                       ),
                     ),
+                  const ThemeModeToggleButton(),
                   IconButton(
                     tooltip: '搜索',
                     onPressed: onSearchTap,

@@ -317,7 +317,7 @@ class _LoginFormState extends State<LoginForm> {
 
   Widget _buildLoginButton(bool canSubmit) {
     return SizedBox(
-      height: 50,
+      height: 44,
       child: ElevatedButton(
         onPressed: canSubmit ? _onLoginPressed : null,
         style: ElevatedButton.styleFrom(

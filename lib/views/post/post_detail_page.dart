@@ -18,6 +18,7 @@ import 'package:sse_market_x/shared/components/feedback/comment_input.dart';
 import 'package:sse_market_x/shared/components/loading/skeleton_loader.dart';
 import 'package:sse_market_x/shared/components/markdown/latex_markdown.dart';
 import 'package:sse_market_x/shared/components/media/cached_image.dart';
+import 'package:sse_market_x/shared/components/media/default_avatar.dart';
 import 'package:sse_market_x/shared/components/overlays/custom_dialog.dart';
 import 'package:sse_market_x/shared/components/overlays/reply_modal.dart';
 import 'package:sse_market_x/shared/components/overlays/share_modal.dart';
@@ -1011,14 +1012,22 @@ class _PostDetailPageState extends State<PostDetailPage>
                           height: 40,
                           fit: BoxFit.cover,
                           category: CacheCategory.avatar,
-                          errorWidget: SvgPicture.asset(
-                            'assets/icons/default_avatar.svg',
-                            fit: BoxFit.cover,
+                          errorWidget: DefaultAvatar(
+                            userId: _post.authorId,
+                            seed: _post.authorPhone.isNotEmpty
+                                ? _post.authorPhone
+                                : _post.authorName,
+                            width: 40,
+                            height: 40,
                           ),
                         )
-                      : SvgPicture.asset(
-                          'assets/icons/default_avatar.svg',
-                          fit: BoxFit.cover,
+                      : DefaultAvatar(
+                          userId: _post.authorId,
+                          seed: _post.authorPhone.isNotEmpty
+                              ? _post.authorPhone
+                              : _post.authorName,
+                          width: 40,
+                          height: 40,
                         ),
                 ),
                 // 身份标识

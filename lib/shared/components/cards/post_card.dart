@@ -7,6 +7,8 @@ import 'package:sse_market_x/core/services/media_cache_service.dart';
 import 'package:sse_market_x/core/skins/skin_service.dart';
 import 'package:sse_market_x/shared/components/badges/worn_badge_image.dart';
 import 'package:sse_market_x/shared/components/media/cached_image.dart';
+import 'package:sse_market_x/shared/components/media/default_avatar.dart';
+import 'package:sse_market_x/shared/components/music/post_music_card.dart';
 import 'package:sse_market_x/shared/components/media/image_viewer.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
 
@@ -45,6 +47,7 @@ class _PostCardState extends State<PostCard> {
   List<String> _previewImages = const <String>[];
   String _hotExcerpt = '';
   List<String> _hotImages = const <String>[];
+  List<int> _previewMusicIds = const <int>[];
 
   @override
   void initState() {
@@ -71,8 +74,18 @@ class _PostCardState extends State<PostCard> {
   /// 摘要/预览图/热评解析只在帖子内容变化时计算一次，避免每次 build 重复跑正则。
   void _computeDerived() {
     final content = widget.post.content;
-    _excerpt = content.replaceAll(_mdImageRe, '').trim();
+    _excerpt = content
+        .replaceAll(_mdImageRe, '')
+        .replaceAll(_musicMarkerRe, '')
+        .trim();
     _previewImages = _extractPreviewImages(content);
+    final ids = <int>[];
+    for (final m in _musicMarkerRe.allMatches(content)) {
+      final id = int.tryParse(m.group(1) ?? '');
+      if (id != null && id > 0 && !ids.contains(id)) ids.add(id);
+      if (ids.length >= 3) break;
+    }
+    _previewMusicIds = ids;
     final hc = widget.post.hotComment;
     if (hc != null) {
       _hotExcerpt = _hotCommentExcerpt(hc.content);
@@ -311,6 +324,14 @@ class _PostCardState extends State<PostCard> {
   }
 
   Widget _buildAvatar() {
+    final fallback = DefaultAvatar(
+      userId: widget.post.authorId,
+      seed: widget.post.authorPhone.isNotEmpty
+          ? widget.post.authorPhone
+          : widget.post.authorName,
+      width: 40,
+      height: 40,
+    );
     return Container(
       width: 40,
       height: 40,
@@ -326,15 +347,9 @@ class _PostCardState extends State<PostCard> {
               height: 40,
               fit: BoxFit.cover,
               category: CacheCategory.avatar,
-              errorWidget: SvgPicture.asset(
-                'assets/icons/default_avatar.svg',
-                fit: BoxFit.cover,
-              ),
+              errorWidget: fallback,
             )
-          : SvgPicture.asset(
-              'assets/icons/default_avatar.svg',
-              fit: BoxFit.cover,
-            ),
+          : fallback,
     );
   }
 
@@ -383,6 +398,14 @@ class _PostCardState extends State<PostCard> {
             ),
           ),
         ],
+        // 音乐占位卡片预览（帖子正文里的 ::music <id>::）
+        if (_previewMusicIds.isNotEmpty)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final id in _previewMusicIds) PostMusicCard(musicID: id),
+            ],
+          ),
         // 图片九宫格预览（不配图时无内容；点击打开全屏图片查看器）
         _buildImageGrid(_previewImages),
         // 如果有 topWidget（通常包含了分区信息），则不在这里重复显示分区
@@ -411,6 +434,8 @@ class _PostCardState extends State<PostCard> {
 
   static final RegExp _mdImageRe =
       RegExp(r'!\[[^\]]*?\]\(\s*([^\s)]+)\s*\)?', dotAll: true);
+  static final RegExp _musicMarkerRe =
+      RegExp(r'^::music\s+(\d+)::\s*$', multiLine: true);
   static final RegExp _whitespaceRe = RegExp(r'\s+');
 
   /// 热门评论纯文本摘要：去掉 markdown 图片语法，最多 50 字。
@@ -554,7 +579,7 @@ class _PostCardState extends State<PostCard> {
         : (n == 2 || n == 3)
             ? n
             : (n == 4 ? 2 : 3);
-    final maxWidthFactor = n == 1 ? 0.6 : (n == 4 ? 0.7 : 1.0);
+    final maxWidthFactor = n == 1 ? 0.78 : (n == 4 ? 0.82 : 1.0);
     const gap = 4.0;
     return Padding(
       padding: const EdgeInsets.only(top: 8),

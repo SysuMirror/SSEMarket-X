@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:sse_market_x/core/api/api_service.dart';
 import 'package:sse_market_x/core/models/user_model.dart';
 import 'package:sse_market_x/core/services/storage_service.dart';
 import 'package:sse_market_x/core/services/websocket_service.dart';
 import 'package:sse_market_x/core/services/media_cache_service.dart';
 import 'package:sse_market_x/shared/components/media/cached_image.dart';
+import 'package:sse_market_x/shared/components/media/default_avatar.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
 
 class ChatListPage extends StatefulWidget {
@@ -255,9 +255,11 @@ class _ChatListPageState extends State<ChatListPage>
                   clipBehavior: Clip.none,
                   children: [
                     Builder(builder: (context) {
-                      final defaultAvatar = SvgPicture.asset(
-                        'assets/icons/default_avatar.svg',
-                        fit: BoxFit.cover,
+                      final defaultAvatar = DefaultAvatar(
+                        userId: contact.userId,
+                        seed: contact.name,
+                        width: 48,
+                        height: 48,
                       );
                       return Container(
                         width: 48,
