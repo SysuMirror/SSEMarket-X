@@ -20,6 +20,7 @@ import 'package:sse_market_x/core/models/music_model.dart';
 import 'package:sse_market_x/core/models/staff_alias_model.dart';
 import 'package:sse_market_x/core/models/recommendation_model.dart';
 import 'package:sse_market_x/core/models/user_search_model.dart';
+import 'package:sse_market_x/core/models/app_release_model.dart';
 import 'package:sse_market_x/core/models/badge_model.dart';
 import 'package:sse_market_x/core/models/lottery_model.dart';
 import 'package:sse_market_x/core/skins/skin_models.dart';
@@ -472,6 +473,26 @@ class ApiService {
     } catch (e) {
       print('搜索用户失败: $e');
       return <UserSearchUser>[];
+    }
+  }
+
+  /// 最新 App 安装包信息（GET /app/releases/latest，公开接口，读服务器 manifest）。
+  /// platform 传 android / windows 等时只返回该平台；未发布返回 null。
+  Future<AppRelease?> fetchLatestAppRelease({String? platform}) async {
+    try {
+      final uri = Uri.parse('$_baseUrl/app/releases/latest').replace(
+        queryParameters: platform == null ? null : <String, String>{'platform': platform},
+      );
+      final response = await _client.get(uri);
+      if (response.statusCode != 200) return null;
+      final dynamic json = jsonDecode(response.body);
+      if (json is Map && json['code'] == 200) {
+        return AppRelease.fromJson(json['data']);
+      }
+      return null;
+    } catch (e) {
+      print('检查 App 更新失败: $e');
+      return null;
     }
   }
 

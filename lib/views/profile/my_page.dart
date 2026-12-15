@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'dart:ui';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:sse_market_x/core/api/api_service.dart';
 import 'package:sse_market_x/core/models/user_model.dart';
+import 'package:sse_market_x/core/models/app_release_model.dart';
+import 'package:sse_market_x/core/services/app_update_service.dart';
 import 'package:sse_market_x/core/services/media_cache_service.dart';
 import 'package:sse_market_x/core/services/storage_service.dart';
 import 'package:sse_market_x/core/utils/annual_report_config.dart';
@@ -10,6 +14,7 @@ import 'package:sse_market_x/core/services/blur_effect_service.dart';
 import 'package:sse_market_x/core/utils/level_utils.dart';
 import 'package:sse_market_x/shared/components/layout/theme_mode_toggle_button.dart';
 import 'package:sse_market_x/shared/components/lists/settings_list_item.dart';
+import 'package:sse_market_x/shared/components/utils/snackbar_helper.dart';
 import 'package:sse_market_x/shared/components/media/cached_image.dart';
 import 'package:sse_market_x/shared/components/media/default_avatar.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
@@ -38,11 +43,152 @@ class _MyPageState extends State<MyPage> {
   bool _isWatchLaterEnabled = false;
   final WatchLaterService _watchLaterService = WatchLaterService();
 
+  // 检查更新：进入「我的」时静默查一次，之后可手动再查。
+  static bool _autoUpdateCheckDone = false;
+  String _appVersionLabel = '';
+  String _updateHint = '';
+  bool _updateChecking = false;
+
   @override
   void initState() {
     super.initState();
     _initUserData();
     _loadWatchLaterStatus();
+    _loadAppVersion();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _autoCheckUpdate());
+  }
+
+  Future<void> _loadAppVersion() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (!mounted) return;
+      setState(() {
+        _appVersionLabel = '${info.version}+${info.buildNumber}';
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _autoCheckUpdate() async {
+    if (_autoUpdateCheckDone) return;
+    _autoUpdateCheckDone = true;
+    final result = await AppUpdateService().check(widget.apiService);
+    if (!mounted || !result.hasUpdate) return;
+    setState(() {
+      _updateHint = '发现新版本 v${result.latest!.versionLabel}';
+    });
+  }
+
+  Future<void> _handleCheckUpdate() async {
+    if (_updateChecking) return;
+    setState(() => _updateChecking = true);
+    late final AppUpdateCheck result;
+    try {
+      result = await AppUpdateService().check(widget.apiService);
+    } finally {
+      if (mounted) setState(() => _updateChecking = false);
+    }
+    if (!mounted) return;
+    final latest = result.latest;
+    setState(() {
+      _appVersionLabel = result.currentLabel;
+      _updateHint = latest != null && result.hasUpdate
+          ? '发现新版本 v${latest.versionLabel}'
+          : '';
+    });
+    if (latest == null) {
+      SnackBarHelper.show(
+        context,
+        result.platformKey == 'web' ? '网页版无需更新' : '当前平台暂未提供安装包',
+      );
+      return;
+    }
+    if (!result.hasUpdate) {
+      SnackBarHelper.show(context, '已是最新版本 v${result.currentLabel}');
+      return;
+    }
+    await _showUpdateDialog(result);
+  }
+
+  Future<void> _showUpdateDialog(AppUpdateCheck result) async {
+    final latest = result.latest!;
+    final textPrimary = context.textPrimaryColor;
+    final textSecondary = context.textSecondaryColor;
+    final open = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Row(
+          children: [
+            const Icon(Icons.system_update_alt_rounded, color: AppColors.primary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '发现新版本 v${latest.versionLabel}',
+                style: TextStyle(
+                    fontSize: 17, fontWeight: FontWeight.w700, color: textPrimary),
+              ),
+            ),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '当前版本 v${result.currentLabel}'
+                '${result.publishedAt.isEmpty ? '' : ' · 发布于 ${result.publishedAt}'}',
+                style: TextStyle(fontSize: 12, color: textSecondary),
+              ),
+              if (result.notes.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  '更新内容',
+                  style: TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w600, color: textPrimary),
+                ),
+                const SizedBox(height: 6),
+                for (final note in result.notes)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('• ', style: TextStyle(fontSize: 13, color: textSecondary)),
+                        Expanded(
+                          child: Text(
+                            note,
+                            style: TextStyle(
+                                fontSize: 13, color: textSecondary, height: 1.45),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('稍后再说'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('立即更新'),
+          ),
+        ],
+      ),
+    );
+    if (open != true) return;
+    final uri = Uri.tryParse(latest.url);
+    if (uri == null) return;
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && mounted) {
+      SnackBarHelper.show(context, '无法打开浏览器，请手动访问 ${latest.url}');
+    }
   }
 
   /// 初始化用户数据：先从缓存加载，再后台刷新
@@ -538,6 +684,19 @@ class _MyPageState extends State<MyPage> {
             _loadWatchLaterStatus();
           },
           isFirst: true,
+        ),
+        SettingsListItem(
+          title: '检查更新',
+          subtitle: _updateChecking
+              ? '正在检查…'
+              : (_updateHint.isNotEmpty
+                  ? _updateHint
+                  : (_appVersionLabel.isEmpty
+                      ? '检查是否有新版本'
+                      : '当前版本 v$_appVersionLabel')),
+          leadingIcon: 'assets/icons/ic_update.svg',
+          type: SettingsListItemType.navigation,
+          onTap: _handleCheckUpdate,
         ),
         SettingsListItem(
           title: '反馈',
