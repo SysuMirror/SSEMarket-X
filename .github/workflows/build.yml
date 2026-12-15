@@ -4,9 +4,12 @@ permissions:
   contents: write
 
 # 各平台统一使用同一个 Flutter 版本；Windows ARM64 没有现成 SDK 包，按同一标签从源码克隆。
-# 3.38.x 不认识 VS 2026（runner 镜像自带），Windows 任务会因 CMake 找不到 VS 2019 而失败。
+# 升级前注意两个边界：
+# - 下限：3.38.x 不认识 VS 2026（runner 镜像自带），Windows 任务会因 CMake 找不到 VS 2019 而失败；
+# - 上限：3.50 起 Android 要求 Gradle 9.3.1 / AGP 9.1.1 / Kotlin 2.4.10，
+#   项目目前是 Gradle 8.14 / AGP 8.11.1 / Kotlin 2.2.20，需先迁移才能升。
 env:
-  FLUTTER_VERSION: '3.50.3'
+  FLUTTER_VERSION: '3.47.9'
 
 on:
   push:
@@ -79,6 +82,9 @@ jobs:
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
 
+      - name: Patch flutter_local_notifications_windows for VS 2026
+        uses: ./.github/actions/patch-windows-notifications
+
       - name: Build Windows (x64)
         run: flutter build windows --release
 
@@ -121,6 +127,9 @@ jobs:
       
       - name: Get dependencies
         run: flutter pub get
+
+      - name: Patch flutter_local_notifications_windows for VS 2026
+        uses: ./.github/actions/patch-windows-notifications
 
       - name: Build Windows (ARM64)
         run: flutter build windows --release

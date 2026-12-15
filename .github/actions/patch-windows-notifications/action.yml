@@ -1,0 +1,36 @@
+name: 'Patch flutter_local_notifications_windows'
+description: 'Make flutter_local_notifications_windows 1.0.3 compile with Visual Studio 2026 (Windows builds only)'
+
+runs:
+  using: 'composite'
+  steps:
+    # 1.0.3 的 plugin.cpp 里有两行 `std::string key = CW2A(...)` 这样的拷贝初始化，
+    # VS 2026 的 MSVC 不再接受；上游 4.0.0 起改成了直接初始化。4.x 要求 Flutter 3.44+，
+    # 而鸿蒙分支还在 3.22，依赖暂时升不了，所以构建前打上同样的两行改动。
+    # 依赖升到 flutter_local_notifications 23.x 之后本步骤自动跳过，可删除。
+    - name: Patch plugin.cpp for VS 2026
+      shell: bash
+      run: |
+        set -euo pipefail
+        name=flutter_local_notifications_windows
+        root=$(awk -F'"' -v n="$name" '$2 == "name" && $4 == n {getline; print $4; exit}' .dart_tool/package_config.json)
+        root=${root#file://}
+        [[ "$root" =~ ^/[A-Za-z]:/ ]] && root=${root#/}
+        version=${root##*-}
+
+        if [ "$version" != "1.0.3" ]; then
+          echo "$name is $version, nothing to patch"
+          exit 0
+        fi
+
+        src="$root/src/plugin.cpp"
+        sed -i -E \
+          -e 's/const std::string key = CW2A\((.*)\);/const std::string key(CW2A(\1));/' \
+          -e 's/const std::string value = CW2A\((.*)\);/const std::string value(CW2A(\1));/' \
+          "$src"
+        if ! grep -qF 'const std::string key(CW2A(item.Key, CP_UTF8));' "$src" \
+          || ! grep -qF 'const std::string value(CW2A(item.Value, CP_UTF8));' "$src"; then
+          echo "failed to patch $src for VS 2026" >&2
+          exit 1
+        fi
+        echo "patched $src for VS 2026"
