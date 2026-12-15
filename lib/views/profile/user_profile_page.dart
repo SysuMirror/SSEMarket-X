@@ -1,5 +1,6 @@
 import 'dart:ui' show ImageFilter;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:image_picker/image_picker.dart';
@@ -217,21 +218,37 @@ class _UserProfilePageState extends State<UserProfilePage> {
 
   // ===== 主页栏板背景（对齐 web UserProfileView） =====
 
-  void _probeBannerRatio(String url) {
-    final stream = NetworkImage(url).resolve(ImageConfiguration.empty);
-    late ImageStreamListener listener;
-    listener = ImageStreamListener((info, _) {
-      stream.removeListener(listener);
-      final ratio = info.image.width / info.image.height;
-      if (!ratio.isFinite || ratio <= 0) return;
-      _bannerRatioCache[url] = ratio;
-      if (mounted && (_user?.profileBannerUrl.trim() ?? '') == url) {
-        setState(() => _bannerRatio = ratio);
+  Future<void> _probeBannerRatio(String url) async {
+    if (url.isEmpty) return;
+    try {
+      ImageProvider provider;
+      if (kIsWeb) {
+        provider = NetworkImage(url);
+      } else {
+        // 复用本地缓存文件探测宽高比，避免与 CachedImage 重复下载
+        final file = await MediaCacheService().getOrDownload(
+          url,
+          category: CacheCategory.other,
+        );
+        provider = file != null ? FileImage(file) : NetworkImage(url);
       }
-    }, onError: (_, __) {
-      stream.removeListener(listener);
-    });
-    stream.addListener(listener);
+      final stream = provider.resolve(ImageConfiguration.empty);
+      late ImageStreamListener listener;
+      listener = ImageStreamListener((info, _) {
+        stream.removeListener(listener);
+        final ratio = info.image.width / info.image.height;
+        if (!ratio.isFinite || ratio <= 0) return;
+        _bannerRatioCache[url] = ratio;
+        if (mounted && (_user?.profileBannerUrl.trim() ?? '') == url) {
+          setState(() => _bannerRatio = ratio);
+        }
+      }, onError: (_, __) {
+        stream.removeListener(listener);
+      });
+      stream.addListener(listener);
+    } catch (_) {
+      // 探测失败时保持默认 16:9，不影响背景图展示
+    }
   }
 
   Widget _defaultBanner() {
@@ -252,16 +269,22 @@ class _UserProfilePageState extends State<UserProfilePage> {
       children: [
         ImageFiltered(
           imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-          child: Image.network(
-            url,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => _defaultBanner(),
+          child: SizedBox.expand(
+            child: CachedImage(
+              imageUrl: url,
+              fit: BoxFit.cover,
+              category: CacheCategory.other,
+              errorWidget: _defaultBanner(),
+            ),
           ),
         ),
-        Image.network(
-          url,
-          fit: BoxFit.contain,
-          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        SizedBox.expand(
+          child: CachedImage(
+            imageUrl: url,
+            fit: BoxFit.contain,
+            category: CacheCategory.other,
+            errorWidget: const SizedBox.shrink(),
+          ),
         ),
       ],
     );
@@ -678,12 +701,13 @@ class _UserProfilePageState extends State<UserProfilePage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Image.network(
-              badge.imageURL,
+            CachedImage(
+              imageUrl: badge.imageURL,
               width: 44,
               height: 44,
               fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => Icon(
+              category: CacheCategory.other,
+              errorWidget: Icon(
                 Icons.workspace_premium_outlined,
                 size: 40,
                 color: context.textTertiaryColor,
@@ -781,12 +805,13 @@ class _UserProfilePageState extends State<UserProfilePage> {
                               ),
                               for (final b in state.badges)
                                 ChoiceChip(
-                                  avatar: Image.network(
-                                    b.imageURL,
+                                  avatar: CachedImage(
+                                    imageUrl: b.imageURL,
                                     width: 20,
                                     height: 20,
-                                    errorBuilder: (_, __, ___) =>
-                                        const SizedBox.shrink(),
+                                    fit: BoxFit.contain,
+                                    category: CacheCategory.other,
+                                    errorWidget: const SizedBox.shrink(),
                                   ),
                                   label: Text(b.name,
                                       style: const TextStyle(fontSize: 12)),

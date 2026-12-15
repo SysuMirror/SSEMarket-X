@@ -18,6 +18,10 @@ class CachedImage extends StatefulWidget {
   final Duration fadeInDuration;
   final CacheCategory category;
 
+  /// 显式指定解码尺寸（物理像素），不传时按 [width]/[height] * devicePixelRatio 自动缩小解码
+  final int? cacheWidth;
+  final int? cacheHeight;
+
   const CachedImage({
     super.key,
     required this.imageUrl,
@@ -29,6 +33,8 @@ class CachedImage extends StatefulWidget {
     this.borderRadius,
     this.fadeInDuration = const Duration(milliseconds: 300),
     this.category = CacheCategory.other,
+    this.cacheWidth,
+    this.cacheHeight,
   });
 
   @override
@@ -41,6 +47,8 @@ class _CachedImageState extends State<CachedImage>
   File? _cachedFile;
   bool _isLoading = true;
   bool _hasError = false;
+  bool _hasRetriedCorruptFile = false;
+  int _loadRequestId = 0;
 
   late AnimationController _fadeController;
   late Animation<double> _fadeAnimation;
@@ -69,16 +77,19 @@ class _CachedImageState extends State<CachedImage>
   void didUpdateWidget(covariant CachedImage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.imageUrl != widget.imageUrl) {
+      _hasRetriedCorruptFile = false;
       _fadeController.reset();
       _loadImage();
     }
   }
 
   Future<void> _loadImage() async {
-    if (widget.imageUrl.isEmpty) {
+    final requestId = ++_loadRequestId;
+    if (widget.imageUrl.trim().isEmpty) {
       setState(() {
         _hasError = true;
         _isLoading = false;
+        _cachedFile = null;
       });
       return;
     }
@@ -88,6 +99,7 @@ class _CachedImageState extends State<CachedImage>
       setState(() {
         _isLoading = false;
         _hasError = false;
+        _cachedFile = null;
       });
       _fadeController.forward();
       return;
@@ -104,24 +116,83 @@ class _CachedImageState extends State<CachedImage>
         widget.imageUrl,
         category: widget.category,
       );
-      if (mounted) {
-        setState(() {
-          _cachedFile = file;
-          _isLoading = false;
-          _hasError = file == null;
-        });
-        if (file != null) {
-          _fadeController.forward();
-        }
+      if (!mounted || requestId != _loadRequestId) return;
+      setState(() {
+        _cachedFile = file;
+        _isLoading = false;
+        _hasError = file == null;
+      });
+      if (file != null) {
+        _fadeController.forward();
       }
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-          _hasError = true;
-        });
-      }
+      if (!mounted || requestId != _loadRequestId) return;
+      setState(() {
+        _isLoading = false;
+        _hasError = true;
+      });
     }
+  }
+
+  void _handleDecodeError() {
+    if (kIsWeb || _hasRetriedCorruptFile) return;
+    _hasRetriedCorruptFile = true;
+    final url = widget.imageUrl;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || widget.imageUrl != url) return;
+      await _cacheService.deleteByUrl(url);
+      if (!mounted || widget.imageUrl != url) return;
+      _fadeController.reset();
+      await _loadImage();
+    });
+  }
+
+  static bool _isAnimatedUrl(String url) {
+    try {
+      final path = Uri.parse(url).path.toLowerCase();
+      return path.endsWith('.gif') ||
+          path.endsWith('.webp') ||
+          path.endsWith('.apng');
+    } catch (_) {
+      final lower = url.toLowerCase();
+      return lower.contains('.gif') ||
+          lower.contains('.webp') ||
+          lower.contains('.apng');
+    }
+  }
+
+  static int? _clampDecode(int? value) {
+    if (value == null) return null;
+    if (value <= 0) return null;
+    return value.clamp(1, 4096).toInt();
+  }
+
+  ({int? width, int? height}) _resolveDecodeSize(BuildContext context) {
+    if (widget.cacheWidth != null || widget.cacheHeight != null) {
+      return (
+        width: _clampDecode(widget.cacheWidth),
+        height: _clampDecode(widget.cacheHeight),
+      );
+    }
+    if (_isAnimatedUrl(widget.imageUrl)) {
+      return (width: null, height: null);
+    }
+    final dpr = MediaQuery.maybeOf(context)?.devicePixelRatio ?? 1.0;
+    final logicalWidth = widget.width;
+    final logicalHeight = widget.height;
+    if (logicalWidth != null && logicalWidth.isFinite && logicalWidth > 0) {
+      return (
+        width: _clampDecode((logicalWidth * dpr).round()),
+        height: null,
+      );
+    }
+    if (logicalHeight != null && logicalHeight.isFinite && logicalHeight > 0) {
+      return (
+        width: null,
+        height: _clampDecode((logicalHeight * dpr).round()),
+      );
+    }
+    return (width: null, height: null);
   }
 
   @override
@@ -149,6 +220,7 @@ class _CachedImageState extends State<CachedImage>
         ),
       );
     } else if (_cachedFile != null) {
+      final decodeSize = _resolveDecodeSize(context);
       child = FadeTransition(
         opacity: _fadeAnimation,
         child: Image.file(
@@ -156,7 +228,10 @@ class _CachedImageState extends State<CachedImage>
           width: widget.width,
           height: widget.height,
           fit: widget.fit,
+          cacheWidth: decodeSize.width,
+          cacheHeight: decodeSize.height,
           errorBuilder: (context, error, stackTrace) {
+            _handleDecodeError();
             return widget.errorWidget ?? _buildErrorWidget(context);
           },
         ),
@@ -201,4 +276,20 @@ class _CachedImageState extends State<CachedImage>
       ),
     );
   }
+}
+
+/// flutter_markdown 的 imageBuilder：让 Markdown 预览里的图片同样走本地磁盘缓存。
+Widget cachedMarkdownImageBuilder(Uri uri, String? title, String? alt) {
+  return CachedImage(
+    imageUrl: uri.toString(),
+    fit: BoxFit.contain,
+    category: CacheCategory.post,
+    errorWidget: const ColoredBox(
+      color: Colors.transparent,
+      child: Padding(
+        padding: EdgeInsets.all(8),
+        child: Icon(Icons.broken_image_outlined, size: 24),
+      ),
+    ),
+  );
 }

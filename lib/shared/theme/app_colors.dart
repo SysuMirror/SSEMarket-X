@@ -3,6 +3,21 @@ import 'package:flutter/services.dart';
 import 'package:sse_market_x/core/skins/skin_service.dart';
 import 'package:sse_market_x/shared/components/transitions/page_transitions.dart';
 
+/// 让依赖皮肤状态的颜色在皮肤异步加载/变化时自动重建（不重建 Navigator 状态）。
+class SkinScope extends InheritedNotifier<SkinService> {
+  const SkinScope({
+    super.key,
+    required super.notifier,
+    required super.child,
+  });
+}
+
+bool _skinBackgroundEnabled(BuildContext context) {
+  final scope = context.dependOnInheritedWidgetOfExactType<SkinScope>();
+  return scope?.notifier?.hasBackgroundEnabled ??
+      SkinService().hasBackgroundEnabled;
+}
+
 /// BuildContext 扩展，方便获取主题相关颜色
 extension AppColorsExtension on BuildContext {
   bool get isDark => Theme.of(this).brightness == Brightness.dark;
@@ -10,7 +25,7 @@ extension AppColorsExtension on BuildContext {
   Color get surfaceColor => AppColors.getSurface(this);
 
   /// 页面级背景：皮肤激活时透明（露出 SkinBackground），否则用 surface。
-  Color get pageColor => SkinService().hasBackgroundEnabled
+  Color get pageColor => _skinBackgroundEnabled(this)
       ? Colors.transparent
       : AppColors.getSurface(this);
   Color get textPrimaryColor => AppColors.getTextPrimary(this);
@@ -62,14 +77,14 @@ class AppColors {
   // ===== 根据亮度获取颜色的方法 =====
   static Color getBackground(BuildContext context) {
     // 皮肤背景激活时页面透明，露出 MaterialApp 底层的 SkinBackground。
-    if (SkinService().hasBackgroundEnabled) return Colors.transparent;
+    if (_skinBackgroundEnabled(context)) return Colors.transparent;
     return Theme.of(context).brightness == Brightness.dark
         ? _darkBackground
         : _lightBackground;
   }
 
   static Color getSurface(BuildContext context) {
-    if (SkinService().hasBackgroundEnabled) {
+    if (_skinBackgroundEnabled(context)) {
       // 皮肤激活时让页面/卡片略微透明，背景图能透出来。
       return Theme.of(context).brightness == Brightness.dark
           ? const Color(0xE61E293B)

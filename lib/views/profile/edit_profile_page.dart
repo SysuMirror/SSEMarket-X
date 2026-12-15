@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:sse_market_x/core/api/api_service.dart';
 import 'package:sse_market_x/core/models/user_model.dart';
+import 'package:sse_market_x/core/services/media_cache_service.dart';
 import 'package:sse_market_x/core/services/storage_service.dart';
+import 'package:sse_market_x/shared/components/media/cached_image.dart';
 import 'package:sse_market_x/shared/components/media/image_cropper.dart';
 import 'package:sse_market_x/shared/components/utils/snackbar_helper.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
@@ -229,16 +231,27 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         : _pickAvatar,
                     child: Stack(
                       children: [
-                        CircleAvatar(
-                          radius: 40,
-                          backgroundColor: context.backgroundColor,
-                          backgroundImage: _avatarUrl.isNotEmpty
-                              ? NetworkImage(_avatarUrl)
-                              : null,
-                          child: _avatarUrl.isEmpty
-                              ? Icon(Icons.person,
-                                  size: 40, color: context.textSecondaryColor)
-                              : null,
+                        Container(
+                          width: 80,
+                          height: 80,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: context.backgroundColor,
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: _avatarUrl.isNotEmpty
+                              ? CachedImage(
+                                  imageUrl: _avatarUrl,
+                                  width: 80,
+                                  height: 80,
+                                  fit: BoxFit.cover,
+                                  category: CacheCategory.avatar,
+                                  errorWidget: Icon(Icons.person,
+                                      size: 40,
+                                      color: context.textSecondaryColor),
+                                )
+                              : Icon(Icons.person,
+                                  size: 40, color: context.textSecondaryColor),
                         ),
                         // 上传中遮罩
                         if (_isUploadingAvatar)

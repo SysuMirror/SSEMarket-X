@@ -77,6 +77,9 @@ class LoginResult {
 class ApiService {
   static const String _baseUrl = 'https://ssemarket.cn/api';
 
+  /// 复用同一个 HTTP Client，保留连接池（keep-alive），避免每次请求重新握手。
+  static final http.Client _client = http.Client();
+
   /// web 站点根地址（工作台小程序容器使用）。
   static const String webBaseUrl = 'https://ssemarket.cn';
 
@@ -95,7 +98,7 @@ class ApiService {
       'password': encryptedPassword,
     });
 
-    final response = await http.post(
+    final response = await _client.post(
       uri,
       headers: <String, String>{
         'Content-Type': 'application/json',
@@ -167,7 +170,7 @@ class ApiService {
     if (token.isEmpty) return UserModel.empty();
 
     final uri = Uri.parse('$_baseUrl/auth/info');
-    final response = await http.get(
+    final response = await _client.get(
       uri,
       headers: <String, String>{
         'Content-Type': 'application/json',
@@ -208,7 +211,7 @@ class ApiService {
       'phone': phone,
     });
 
-    final response = await http.post(
+    final response = await _client.post(
       uri,
       headers: <String, String>{
         'Content-Type': 'application/json',
@@ -233,7 +236,7 @@ class ApiService {
       'userID': userId,
     });
 
-    final response = await http.post(
+    final response = await _client.post(
       uri,
       headers: <String, String>{
         'Content-Type': 'application/json',
@@ -266,7 +269,7 @@ class ApiService {
     final uri = Uri.parse('$_baseUrl/auth/browse');
     final body = jsonEncode(params.toJson());
 
-    final response = await http.post(
+    final response = await _client.post(
       uri,
       headers: <String, String>{
         'Content-Type': 'application/json',
@@ -284,7 +287,7 @@ class ApiService {
       if (raw is! List) return <PostModel>[];
       return raw
           .whereType<Map>()
-          .map((e) => PostModel.fromDynamic(Map<String, dynamic>.from(e)))
+          .map((e) => PostModel.fromDynamic(e))
           .toList();
     }
 
@@ -313,7 +316,7 @@ class ApiService {
   Future<RecommendationSettings?> getRecommendationSettings() async {
     if (token.isEmpty) return null;
     try {
-      final response = await http.get(
+      final response = await _client.get(
         Uri.parse('$_baseUrl/auth/recommendation/settings'),
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -342,7 +345,7 @@ class ApiService {
   Future<RecommendationSettings?> setRecommendationMode(String mode) async {
     if (token.isEmpty) return null;
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl/auth/recommendation/settings'),
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -374,7 +377,7 @@ class ApiService {
     final q = keyword.trim();
     if (q.isEmpty || token.isEmpty) return <UserSearchUser>[];
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl/auth/search/users'),
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -405,7 +408,7 @@ class ApiService {
   Future<MyBadges?> fetchMyBadges() async {
     if (token.isEmpty) return null;
     try {
-      final response = await http.get(
+      final response = await _client.get(
         Uri.parse('$_baseUrl/auth/badges'),
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -428,7 +431,7 @@ class ApiService {
   Future<MyBadges?> fetchUserBadges(int userId) async {
     if (userId <= 0) return null;
     try {
-      final response = await http.get(
+      final response = await _client.get(
         Uri.parse('$_baseUrl/badges/user/$userId'),
         headers: <String, String>{
           'Accept': 'application/json',
@@ -456,7 +459,7 @@ class ApiService {
     }
     if (ids.isEmpty) return result;
     try {
-      final response = await http.get(
+      final response = await _client.get(
         Uri.parse('$_baseUrl/badges/worn?ids=${ids.join(',')}'),
         headers: <String, String>{
           'Accept': 'application/json',
@@ -489,7 +492,7 @@ class ApiService {
       return (ok: false, msg: '请先登录', data: null);
     }
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl/auth/badges/prefs'),
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -527,7 +530,7 @@ class ApiService {
   Future<void> reportRecommendationRead(int postId, {int dwellMs = 0}) async {
     if (token.isEmpty || postId <= 0) return;
     try {
-      await http.post(
+      await _client.post(
         Uri.parse('$_baseUrl/auth/recommendation/read'),
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -554,7 +557,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -582,7 +585,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -620,7 +623,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -665,7 +668,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -696,7 +699,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -740,7 +743,7 @@ class ApiService {
     }
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -775,7 +778,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -803,7 +806,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -830,7 +833,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -857,7 +860,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -907,7 +910,7 @@ class ApiService {
         ),
       );
 
-      final streamedResponse = await request.send();
+      final streamedResponse = await _client.send(request);
       final response = await http.Response.fromStream(streamedResponse);
 
       if (response.statusCode == 200) {
@@ -942,7 +945,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -974,7 +977,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -1020,7 +1023,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -1042,7 +1045,7 @@ class ApiService {
       int postId, String userTelephone, bool isPrivate) async {
     if (token.isEmpty || userTelephone.isEmpty) return false;
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl/auth/updatePostPrivacy'),
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -1077,7 +1080,7 @@ class ApiService {
       String path, int postId, String fallback) async {
     if (token.isEmpty || postId <= 0) return (ok: false, msg: '请先登录');
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl$path'),
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -1115,7 +1118,7 @@ class ApiService {
     final cleaned = names.map((e) => e.trim()).where((e) => e.isNotEmpty).toSet().toList();
     if (token.isEmpty || cleaned.isEmpty) return result;
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl/auth/resolveMentions'),
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -1165,7 +1168,7 @@ class ApiService {
       return (ok: false, msg: '请先登录', postID: 0);
     }
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl/auth/lottery/create'),
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -1214,7 +1217,7 @@ class ApiService {
       int postId, String userTelephone) async {
     if (postId <= 0) return null;
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl/auth/lottery/detail'),
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -1241,7 +1244,7 @@ class ApiService {
   Future<({bool ok, String msg})> participateLottery(
       int postId, String userTelephone) async {
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl/auth/lottery/participate'),
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -1276,7 +1279,7 @@ class ApiService {
   Future<bool> checkLotteryParticipated(
       int postId, String userTelephone) async {
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl/auth/lottery/checkParticipated'),
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -1307,7 +1310,7 @@ class ApiService {
       return (ok: false, msg: '请先登录', url: '', opacity: 100);
     }
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl/auth/profile/banner'),
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -1383,7 +1386,7 @@ class ApiService {
   Future<List<UserSkin>> fetchMySkins() async {
     if (token.isEmpty) return <UserSkin>[];
     try {
-      final response = await http.get(
+      final response = await _client.get(
         Uri.parse('$_baseUrl/auth/skins/mine'),
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -1408,7 +1411,7 @@ class ApiService {
         'q': keyword.trim(),
         'limit': '$limit',
       });
-      final response = await http.get(
+      final response = await _client.get(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -1427,7 +1430,7 @@ class ApiService {
       String path, Map<String, dynamic> body, String fallback) async {
     if (token.isEmpty) return (ok: false, msg: '请先登录', skin: null);
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl$path'),
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -1523,7 +1526,7 @@ class ApiService {
     final token0 = shareToken.trim();
     if (token0.isEmpty) return null;
     try {
-      final response = await http.get(
+      final response = await _client.get(
         Uri.parse('$_baseUrl/skins/share/${Uri.encodeComponent(token0)}'),
         headers: <String, String>{
           if (token.isNotEmpty) 'Authorization': 'Bearer $token',
@@ -1545,7 +1548,7 @@ class ApiService {
   /// 当前登录模式（GET /sso/mode）：sso / fallback / disabled。
   Future<({String mode, bool passwordLogin, bool healthy})?> getSsoMode() async {
     try {
-      final response = await http.get(
+      final response = await _client.get(
         Uri.parse('$_baseUrl/sso/mode'),
         headers: <String, String>{'Content-Type': 'application/json'},
       );
@@ -1576,7 +1579,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -1603,7 +1606,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -1636,7 +1639,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -1663,7 +1666,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -1706,7 +1709,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -1773,7 +1776,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -1828,7 +1831,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -1857,7 +1860,7 @@ class ApiService {
 
     final uri = Uri.parse('$_baseUrl/auth/rating/category/list');
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -1886,7 +1889,7 @@ class ApiService {
 
     final uri = Uri.parse('$_baseUrl/auth/rating/post/detail');
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -1912,7 +1915,7 @@ class ApiService {
 
     final uri = Uri.parse('$_baseUrl/auth/rating/comment/list');
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -1941,7 +1944,7 @@ class ApiService {
 
     final uri = Uri.parse('$_baseUrl/auth/rating/star/submit');
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -1969,7 +1972,7 @@ class ApiService {
 
     final uri = Uri.parse('$_baseUrl/auth/rating/comment/create');
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -1994,7 +1997,7 @@ class ApiService {
 
     final uri = Uri.parse('$_baseUrl/auth/rating/post/like');
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2015,7 +2018,7 @@ class ApiService {
 
     final uri = Uri.parse('$_baseUrl/auth/rating/comment/like');
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2041,7 +2044,7 @@ class ApiService {
 
     final uri = Uri.parse('$_baseUrl/auth/rating/post/create');
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2073,7 +2076,7 @@ class ApiService {
     final uri = Uri.parse('$_baseUrl/auth/calculateHeat');
 
     try {
-      final response = await http.get(
+      final response = await _client.get(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2114,7 +2117,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2159,7 +2162,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2189,7 +2192,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2219,7 +2222,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2256,7 +2259,7 @@ class ApiService {
     final body = jsonEncode(data);
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2293,7 +2296,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2321,7 +2324,7 @@ class ApiService {
     }
 
     try {
-      final response = await http.get(
+      final response = await _client.get(
         Uri.parse('$_baseUrl/auth/getNoticeNum'),
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2355,7 +2358,7 @@ class ApiService {
         'read': read.toString(),
       });
 
-      final response = await http.get(
+      final response = await _client.get(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2382,7 +2385,7 @@ class ApiService {
     if (token.isEmpty) return false;
 
     try {
-      final response = await http.patch(
+      final response = await _client.patch(
         Uri.parse('$_baseUrl/auth/readNotice/$noticeId'),
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2412,7 +2415,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.get(
+      final response = await _client.get(
         uriWithQuery,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2459,7 +2462,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2485,7 +2488,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2511,7 +2514,7 @@ class ApiService {
     });
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2534,7 +2537,7 @@ class ApiService {
     final uri = Uri.parse('$_baseUrl/auth/getTags?type=course');
 
     try {
-      final response = await http.get(
+      final response = await _client.get(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2568,7 +2571,7 @@ class ApiService {
   }) async {
     if (token.isEmpty) return const <MusicModel>[];
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl/auth/getMusicList'),
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2598,11 +2601,13 @@ class ApiService {
   Future<List<StaffAliasModel>> getStaffAliases() async {
     if (token.isEmpty) return const <StaffAliasModel>[];
     try {
-      final response = await http.get(
+      final response = await _client.post(
         Uri.parse('$_baseUrl/auth/staff/alias/list'),
         headers: <String, String>{
+          'Content-Type': 'application/json',
           'Authorization': 'Bearer $token',
         },
+        body: '{}',
       );
       if (response.statusCode != 200) return const <StaffAliasModel>[];
       final dynamic json = jsonDecode(response.body);
@@ -2622,7 +2627,7 @@ class ApiService {
   Future<void> reportMusicPlayed(int musicID) async {
     if (token.isEmpty) return;
     try {
-      await http.post(
+      await _client.post(
         Uri.parse('$_baseUrl/auth/musicPlayed'),
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2638,7 +2643,7 @@ class ApiService {
   Future<CoinSummary?> getCoinSummary() async {
     if (token.isEmpty) return null;
     try {
-      final response = await http.get(
+      final response = await _client.get(
         Uri.parse('$_baseUrl/auth/coin/summary'),
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2663,7 +2668,7 @@ class ApiService {
   }) async {
     if (token.isEmpty) return (items: <CoinLedgerItem>[], total: 0);
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl/auth/coin/ledger'),
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2721,7 +2726,7 @@ class ApiService {
       return const CoinActionOutcome(ok: false, msg: '请先登录');
     }
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl$path'),
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2753,7 +2758,7 @@ class ApiService {
   Future<int> reportDailyVisit() async {
     if (token.isEmpty) return 0;
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl/auth/coin/visit'),
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2785,7 +2790,7 @@ class ApiService {
     if (scene != 'home' && targetID > 0) body['targetID'] = targetID;
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2820,7 +2825,7 @@ class ApiService {
     );
 
     try {
-      final response = await http.get(
+      final response = await _client.get(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -2845,7 +2850,7 @@ class ApiService {
     final uri = Uri.parse('$_baseUrl/auth/workbench/apps');
 
     try {
-      final response = await http.get(
+      final response = await _client.get(
         uri,
         headers: <String, String>{
           'Content-Type': 'application/json',

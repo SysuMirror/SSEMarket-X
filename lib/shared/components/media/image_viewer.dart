@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:sse_market_x/core/services/media_cache_service.dart';
 
@@ -326,6 +327,8 @@ class _ImagePageStateWidget extends State<_ImagePage>
   bool _isLoading = true;
   Size? _imageSize;
   double _currentScale = 1.0;
+  bool _hasRetriedCorruptFile = false;
+  int _loadRequestId = 0;
   Animation<Matrix4>? _animation;
 
   @override
@@ -352,13 +355,25 @@ class _ImagePageStateWidget extends State<_ImagePage>
   }
 
   Future<void> _loadImage() async {
+    final requestId = ++_loadRequestId;
+    if (kIsWeb) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+      return;
+    }
     File? file = widget.cachedFile;
     file ??= await _cacheService.getOrDownload(
       widget.imageUrl,
       category: CacheCategory.post,
     );
+    if (!mounted || requestId != _loadRequestId) return;
+    if (file == null) {
+      setState(() => _isLoading = false);
+      return;
+    }
 
-    if (file != null && mounted) {
+    try {
       // 获取图片原始尺寸
       final bytes = await file.readAsBytes();
       final codec = await ui.instantiateImageCodec(bytes);
@@ -367,6 +382,9 @@ class _ImagePageStateWidget extends State<_ImagePage>
         frame.image.width.toDouble(),
         frame.image.height.toDouble(),
       );
+      codec.dispose();
+      frame.image.dispose();
+      if (!mounted || requestId != _loadRequestId) return;
 
       setState(() {
         _file = file;
@@ -374,8 +392,19 @@ class _ImagePageStateWidget extends State<_ImagePage>
         _state.imageSize = imageSize;
         _isLoading = false;
       });
-    } else if (mounted) {
-      setState(() => _isLoading = false);
+    } catch (e) {
+      if (!mounted || requestId != _loadRequestId) return;
+      if (!_hasRetriedCorruptFile && widget.cachedFile == null) {
+        _hasRetriedCorruptFile = true;
+        await _cacheService.deleteByUrl(widget.imageUrl);
+        if (!mounted || requestId != _loadRequestId) return;
+        await _loadImage();
+        return;
+      }
+      setState(() {
+        _file = null;
+        _isLoading = false;
+      });
     }
   }
 
@@ -451,14 +480,24 @@ class _ImagePageStateWidget extends State<_ImagePage>
           child: Center(
             child: _isLoading
                 ? const CircularProgressIndicator(color: Colors.white)
-                : _file != null
-                    ? Image.file(
-                        _file!,
+                : kIsWeb
+                    ? Image.network(
+                        widget.imageUrl,
                         fit: BoxFit.contain,
-                        filterQuality: FilterQuality.high,
+                        webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
+                        errorBuilder: (_, __, ___) => const Icon(
+                            Icons.broken_image,
+                            color: Colors.white,
+                            size: 48),
                       )
-                    : const Icon(Icons.broken_image,
-                        color: Colors.white, size: 48),
+                    : _file != null
+                        ? Image.file(
+                            _file!,
+                            fit: BoxFit.contain,
+                            filterQuality: FilterQuality.high,
+                          )
+                        : const Icon(Icons.broken_image,
+                            color: Colors.white, size: 48),
           ),
         ),
       ),

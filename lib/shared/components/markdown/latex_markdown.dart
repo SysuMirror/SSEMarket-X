@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
@@ -334,6 +335,8 @@ class _CachedMarkdownImageState extends State<_CachedMarkdownImage>
   File? _cachedFile;
   bool _isLoading = true;
   bool _hasError = false;
+  bool _hasRetriedCorruptFile = false;
+  int _loadRequestId = 0;
 
   late AnimationController _fadeController;
   late Animation<double> _fadeAnimation;
@@ -359,6 +362,16 @@ class _CachedMarkdownImageState extends State<_CachedMarkdownImage>
   void dispose() {
     _fadeController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant _CachedMarkdownImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) {
+      _hasRetriedCorruptFile = false;
+      _fadeController.reset();
+      _loadImage();
+    }
   }
 
   /// 打开图片查看器
@@ -576,11 +589,22 @@ class _CachedMarkdownImageState extends State<_CachedMarkdownImage>
   }
 
   Future<void> _loadImage() async {
+    final requestId = ++_loadRequestId;
     if (widget.url.isEmpty) {
       setState(() {
         _hasError = true;
         _isLoading = false;
       });
+      return;
+    }
+
+    if (kIsWeb) {
+      setState(() {
+        _isLoading = false;
+        _hasError = false;
+        _cachedFile = null;
+      });
+      _fadeController.forward();
       return;
     }
 
@@ -590,24 +614,35 @@ class _CachedMarkdownImageState extends State<_CachedMarkdownImage>
         _originalUrl,
         category: CacheCategory.post,
       );
-      if (mounted) {
-        setState(() {
-          _cachedFile = file;
-          _isLoading = false;
-          _hasError = file == null;
-        });
-        if (file != null) {
-          _fadeController.forward();
-        }
+      if (!mounted || requestId != _loadRequestId) return;
+      setState(() {
+        _cachedFile = file;
+        _isLoading = false;
+        _hasError = file == null;
+      });
+      if (file != null) {
+        _fadeController.forward();
       }
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-          _hasError = true;
-        });
-      }
+      if (!mounted || requestId != _loadRequestId) return;
+      setState(() {
+        _isLoading = false;
+        _hasError = true;
+      });
     }
+  }
+
+  void _handleDecodeError() {
+    if (kIsWeb || _hasRetriedCorruptFile) return;
+    _hasRetriedCorruptFile = true;
+    final url = _originalUrl;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || _originalUrl != url) return;
+      await _cacheService.deleteByUrl(url);
+      if (!mounted || _originalUrl != url) return;
+      _fadeController.reset();
+      await _loadImage();
+    });
   }
 
   @override
@@ -623,7 +658,7 @@ class _CachedMarkdownImageState extends State<_CachedMarkdownImage>
       );
     }
 
-    if (_hasError || _cachedFile == null) {
+    if (_hasError || (!kIsWeb && _cachedFile == null)) {
       return Container(
         height: 120,
         margin: const EdgeInsets.symmetric(vertical: 8),
@@ -649,6 +684,39 @@ class _CachedMarkdownImageState extends State<_CachedMarkdownImage>
       );
     }
 
+    final Widget imageWidget = kIsWeb
+        ? Image.network(
+            _originalUrl,
+            fit: BoxFit.fitWidth, // 保持宽度适配，不压缩高度
+            width: double.infinity,
+            webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
+            errorBuilder: (_, __, ___) => Container(
+              height: 120,
+              color: context.backgroundColor,
+              child: Center(
+                child: Icon(Icons.broken_image_outlined,
+                    color: context.textTertiaryColor),
+              ),
+            ),
+          )
+        : Image.file(
+            _cachedFile!,
+            fit: BoxFit.fitWidth, // 保持宽度适配，不压缩高度
+            width: double.infinity,
+            filterQuality: FilterQuality.high, // 高质量渲染
+            errorBuilder: (_, __, ___) {
+              _handleDecodeError();
+              return Container(
+                height: 120,
+                color: context.backgroundColor,
+                child: Center(
+                  child: Icon(Icons.broken_image_outlined,
+                      color: context.textTertiaryColor),
+                ),
+              );
+            },
+          );
+
     return GestureDetector(
       onTap: () => _openImageViewer(context),
       onLongPress: () => _showImageMenu(context),
@@ -658,20 +726,7 @@ class _CachedMarkdownImageState extends State<_CachedMarkdownImage>
           borderRadius: BorderRadius.circular(8),
           child: FadeTransition(
             opacity: _fadeAnimation,
-            child: Image.file(
-              _cachedFile!,
-              fit: BoxFit.fitWidth, // 保持宽度适配，不压缩高度
-              width: double.infinity,
-              filterQuality: FilterQuality.high, // 高质量渲染
-              errorBuilder: (_, __, ___) => Container(
-                height: 120,
-                color: context.backgroundColor,
-                child: Center(
-                  child: Icon(Icons.broken_image_outlined,
-                      color: context.textTertiaryColor),
-                ),
-              ),
-            ),
+            child: imageWidget,
           ),
         ),
       ),

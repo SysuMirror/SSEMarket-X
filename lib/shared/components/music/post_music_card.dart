@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import 'package:sse_market_x/core/api/api_service.dart';
 import 'package:sse_market_x/core/models/music_model.dart';
+import 'package:sse_market_x/core/services/media_cache_service.dart';
 import 'package:sse_market_x/core/services/music_player_service.dart';
+import 'package:sse_market_x/shared/components/media/cached_image.dart';
 import 'package:sse_market_x/shared/components/utils/snackbar_helper.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
 
@@ -137,10 +139,13 @@ class _PostMusicCardState extends State<PostMusicCard> {
                               child: const Icon(Icons.music_note_rounded,
                                   color: AppColors.primary),
                             )
-                          : Image.network(
-                              music.coverUrl!,
+                          : CachedImage(
+                              imageUrl: music.coverUrl!,
+                              width: 44,
+                              height: 44,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Container(
+                              category: CacheCategory.other,
+                              errorWidget: Container(
                                 color: AppColors.primary.withOpacity(0.1),
                                 child: const Icon(Icons.music_note_rounded,
                                     color: AppColors.primary),

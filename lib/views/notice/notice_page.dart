@@ -5,6 +5,8 @@ import 'package:sse_market_x/core/api/api_service.dart';
 import 'package:sse_market_x/core/models/notice_model.dart';
 import 'package:sse_market_x/core/utils/time_utils.dart';
 import 'package:sse_market_x/core/services/blur_effect_service.dart';
+import 'package:sse_market_x/core/services/media_cache_service.dart';
+import 'package:sse_market_x/shared/components/media/cached_image.dart';
 import 'package:sse_market_x/views/post/post_detail_page.dart';
 import 'package:sse_market_x/shared/components/loading/loading_indicator.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
@@ -391,12 +393,13 @@ class _NoticePageState extends State<NoticePage>
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: notice.senderAvatar.isNotEmpty
-                      ? Image.network(
-                          notice.senderAvatar,
+                      ? CachedImage(
+                          imageUrl: notice.senderAvatar,
                           width: 40,
                           height: 40,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => SvgPicture.asset(
+                          category: CacheCategory.avatar,
+                          errorWidget: SvgPicture.asset(
                             'assets/icons/default_avatar.svg',
                             fit: BoxFit.cover,
                           ),

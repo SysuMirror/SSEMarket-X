@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'package:sse_market_x/core/services/media_cache_service.dart';
 import 'package:sse_market_x/core/services/worn_badge_service.dart';
+import 'package:sse_market_x/shared/components/media/cached_image.dart';
 
 /// 昵称旁的小勋章图标（18px，对齐 web `UserAvatar.vue .user-worn-badge`）。
 class WornBadgeImage extends StatelessWidget {
@@ -24,12 +26,13 @@ class WornBadgeImage extends StatelessWidget {
         if (badge == null) return const SizedBox.shrink();
         return Tooltip(
           message: badge.name,
-          child: Image.network(
-            badge.imageURL,
+          child: CachedImage(
+            imageUrl: badge.imageURL,
             width: size,
             height: size,
             fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            category: CacheCategory.other,
+            errorWidget: const SizedBox.shrink(),
           ),
         );
       },

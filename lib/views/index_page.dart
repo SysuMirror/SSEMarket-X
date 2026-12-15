@@ -73,6 +73,10 @@ class _IndexPageState extends State<IndexPage>
     with WidgetsBindingObserver, TickerProviderStateMixin {
   int _currentIndex = 0;
   bool _mpPanelOpen = false;
+  // 移动端 5 个 tab 中仅按需构建访问过的页面，避免冷启动同时初始化
+  // 闲置/消息/我的（各自会发多组网络请求）。访问过后保留状态。
+  final Set<int> _visitedMobileTabs = <int>{0};
+  final Set<int> _visitedDesktopTabs = <int>{0};
   bool _tabSwitching = false;
   late final AnimationController _tabTransitionController;
   late final Animation<double> _tabFadeAnimation;
@@ -105,12 +109,14 @@ class _IndexPageState extends State<IndexPage>
   // 未读消息数（用于移动端底部 tab 小红点）
   int _unreadCount = 0;
   int _noticeUnreadCount = 0;
+  // 仅底部导航红点监听，避免每条消息都 setState 重建整个页面树。
+  final ValueNotifier<int> _unreadBadgeNotifier = ValueNotifier<int>(0);
   StreamSubscription<int>? _unreadSubscription;
   StreamSubscription<int>? _noticeUnreadSubscription;
 
   // 新帖提醒
   StreamSubscription<String>? _notificationTapSubscription;
-  int _newPostsCount = 0;
+  final ValueNotifier<int> _newPostsBadgeNotifier = ValueNotifier<int>(0);
   int _lastNewPostsUpdatedAt = 0;
 
   // Keys for nested navigators to maintain state per tab
@@ -209,6 +215,8 @@ class _IndexPageState extends State<IndexPage>
         .removeListener(_handleMiddleWidthPreferenceChanged);
     _unreadSubscription?.cancel();
     _noticeUnreadSubscription?.cancel();
+    _unreadBadgeNotifier.dispose();
+    _newPostsBadgeNotifier.dispose();
     super.dispose();
   }
 
@@ -274,9 +282,7 @@ class _IndexPageState extends State<IndexPage>
   void _handleNewPostsChanged() {
     final newState = NewPostsService().state.value;
     if (!mounted) return;
-    setState(() {
-      _newPostsCount = newState.count;
-    });
+    _newPostsBadgeNotifier.value = newState.count;
 
     if (newState.updatedAt <= _lastNewPostsUpdatedAt || !newState.isVisible) {
       return;
@@ -319,10 +325,10 @@ class _IndexPageState extends State<IndexPage>
     if (!mounted) return;
     setState(() {
       _currentIndex = 0;
-      _newPostsCount = 0;
       _detailNavigatorKey.currentState?.popUntil((route) => route.isFirst);
       _detailContentType = DetailContentType.placeholder;
     });
+    _newPostsBadgeNotifier.value = 0;
     _homePageKey.currentState?.refresh();
   }
 
@@ -355,12 +361,11 @@ class _IndexPageState extends State<IndexPage>
       final ws = WebSocketService();
       // 私信未读数
       _unreadCount = ws.totalUnreadCount;
+      _unreadBadgeNotifier.value = _unreadCount + _noticeUnreadCount;
       _unreadSubscription = ws.unreadCount.listen((count) {
-        if (mounted) {
-          setState(() {
-            _unreadCount = count;
-          });
-        }
+        if (!mounted) return;
+        _unreadCount = count;
+        _unreadBadgeNotifier.value = _unreadCount + _noticeUnreadCount;
       });
     } catch (e) {
       debugPrint('IndexPage unread listener error: $e');
@@ -379,17 +384,14 @@ class _IndexPageState extends State<IndexPage>
       // 监听通知未读数变化
       _noticeUnreadSubscription?.cancel();
       _noticeUnreadSubscription = noticeService.unreadCount.listen((count) {
-        if (mounted) {
-          setState(() {
-            _noticeUnreadCount = count;
-          });
-        }
+        if (!mounted) return;
+        _noticeUnreadCount = count;
+        _unreadBadgeNotifier.value = _unreadCount + _noticeUnreadCount;
       });
 
       if (mounted) {
-        setState(() {
-          _noticeUnreadCount = noticeNum.unreadTotalNum;
-        });
+        _noticeUnreadCount = noticeNum.unreadTotalNum;
+        _unreadBadgeNotifier.value = _unreadCount + _noticeUnreadCount;
       }
     } catch (e) {
       debugPrint('IndexPage fetch notice count error: $e');
@@ -467,6 +469,7 @@ class _IndexPageState extends State<IndexPage>
   }
 
   Widget _buildMobileLayout() {
+    _visitedMobileTabs.add(_currentIndex);
     return Scaffold(
       backgroundColor: context.pageColor,
       extendBody: true,
@@ -479,10 +482,19 @@ class _IndexPageState extends State<IndexPage>
             index: _currentIndex,
             children: [
               _buildBodyForTab(0, isDesktop: false, isThreeColumn: false), // 首页
-              _buildBodyForTab(3, isDesktop: false, isThreeColumn: false), // 闲置
+              _visitedMobileTabs.contains(1)
+                  ? _buildBodyForTab(3,
+                      isDesktop: false, isThreeColumn: false) // 闲置
+                  : const SizedBox.shrink(),
               const SizedBox.shrink(), // 发帖：点击时直接打开新建页
-              _buildBodyForTab(4, isDesktop: false, isThreeColumn: false), // 消息
-              _buildBodyForTab(6, isDesktop: false, isThreeColumn: false), // 我的
+              _visitedMobileTabs.contains(3)
+                  ? _buildBodyForTab(4,
+                      isDesktop: false, isThreeColumn: false) // 消息
+                  : const SizedBox.shrink(),
+              _visitedMobileTabs.contains(4)
+                  ? _buildBodyForTab(6,
+                      isDesktop: false, isThreeColumn: false) // 我的
+                  : const SizedBox.shrink(),
             ],
           ),
         ),
@@ -506,58 +518,65 @@ class _IndexPageState extends State<IndexPage>
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 4, vertical: 4),
-                      child: Row(
-                        children: [
-                          _buildMobileNavTab(
-                            index: 0,
-                            label: '首页',
-                            icon: _buildNewPostsBadge(SvgPicture.asset(
-                              'assets/icons/home_normal.svg',
-                              width: 24,
-                              height: 24,
-                            )),
-                            activeIcon: _buildNewPostsBadge(SvgPicture.asset(
-                              'assets/icons/home_selected.svg',
-                              width: 24,
-                              height: 24,
-                            )),
+                      child: ValueListenableBuilder<int>(
+                        valueListenable: _newPostsBadgeNotifier,
+                        builder: (context, _, __) =>
+                            ValueListenableBuilder<int>(
+                          valueListenable: _unreadBadgeNotifier,
+                          builder: (context, __, ___) => Row(
+                            children: [
+                              _buildMobileNavTab(
+                                index: 0,
+                                label: '首页',
+                                icon: _buildNewPostsBadge(SvgPicture.asset(
+                                  'assets/icons/home_normal.svg',
+                                  width: 24,
+                                  height: 24,
+                                )),
+                                activeIcon: _buildNewPostsBadge(SvgPicture.asset(
+                                  'assets/icons/home_selected.svg',
+                                  width: 24,
+                                  height: 24,
+                                )),
+                              ),
+                              _buildMobileNavTab(
+                                index: 1,
+                                label: '闲置',
+                                icon: SvgPicture.asset(
+                                  'assets/icons/shop_normal.svg',
+                                  width: 24,
+                                  height: 24,
+                                ),
+                                activeIcon: SvgPicture.asset(
+                                  'assets/icons/shop_selected.svg',
+                                  width: 24,
+                                  height: 24,
+                                ),
+                              ),
+                              _buildMobilePostButton(),
+                              _buildMobileNavTab(
+                                index: 3,
+                                label: '消息',
+                                icon: _buildMessageIcon(isSelected: false),
+                                activeIcon: _buildMessageIcon(isSelected: true),
+                              ),
+                              _buildMobileNavTab(
+                                index: 4,
+                                label: '我的',
+                                icon: SvgPicture.asset(
+                                  'assets/icons/profile_normal.svg',
+                                  width: 24,
+                                  height: 24,
+                                ),
+                                activeIcon: SvgPicture.asset(
+                                  'assets/icons/profile_selected.svg',
+                                  width: 24,
+                                  height: 24,
+                                ),
+                              ),
+                            ],
                           ),
-                          _buildMobileNavTab(
-                            index: 1,
-                            label: '闲置',
-                            icon: SvgPicture.asset(
-                              'assets/icons/shop_normal.svg',
-                              width: 24,
-                              height: 24,
-                            ),
-                            activeIcon: SvgPicture.asset(
-                              'assets/icons/shop_selected.svg',
-                              width: 24,
-                              height: 24,
-                            ),
-                          ),
-                          _buildMobilePostButton(),
-                          _buildMobileNavTab(
-                            index: 3,
-                            label: '消息',
-                            icon: _buildMessageIcon(isSelected: false),
-                            activeIcon: _buildMessageIcon(isSelected: true),
-                          ),
-                          _buildMobileNavTab(
-                            index: 4,
-                            label: '我的',
-                            icon: SvgPicture.asset(
-                              'assets/icons/profile_normal.svg',
-                              width: 24,
-                              height: 24,
-                            ),
-                            activeIcon: SvgPicture.asset(
-                              'assets/icons/profile_selected.svg',
-                              width: 24,
-                              height: 24,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -670,7 +689,7 @@ class _IndexPageState extends State<IndexPage>
       if (index == 0) {
         _homePageKey.currentState?.silentRefresh();
         NewPostsService().markSeen();
-        setState(() => _newPostsCount = 0);
+        _newPostsBadgeNotifier.value = 0;
       }
       return;
     }
@@ -687,7 +706,7 @@ class _IndexPageState extends State<IndexPage>
       _homePageKey.currentState?.silentRefresh();
       NewPostsService().markSeen();
       PresenceService().setTarget('home');
-      setState(() => _newPostsCount = 0);
+      _newPostsBadgeNotifier.value = 0;
     }
     // 切换到消息页时刷新通知未读数
     if (index == 3) {
@@ -698,6 +717,7 @@ class _IndexPageState extends State<IndexPage>
   }
 
   Widget _buildDesktopLayout({required bool isThreeColumn}) {
+    _visitedDesktopTabs.add(_currentIndex);
     return LayoutConfig(
       isDesktop: true,
       isThreeColumn: isThreeColumn,
@@ -878,6 +898,9 @@ class _IndexPageState extends State<IndexPage>
                       child: IndexedStack(
                         index: _currentIndex,
                         children: List.generate(7, (index) {
+                          if (!_visitedDesktopTabs.contains(index)) {
+                            return const SizedBox.shrink();
+                          }
                           return Navigator(
                             key: _navigatorKeys[index],
                             onGenerateRoute: (settings) {
@@ -998,6 +1021,9 @@ class _IndexPageState extends State<IndexPage>
                     child: IndexedStack(
                       index: _currentIndex,
                       children: List.generate(7, (index) {
+                        if (!_visitedDesktopTabs.contains(index)) {
+                          return const SizedBox.shrink();
+                        }
                         return Navigator(
                           key: _navigatorKeys[index],
                           onGenerateRoute: (settings) {
@@ -1376,9 +1402,10 @@ class _IndexPageState extends State<IndexPage>
   /// 构建消息图标（带未读小红点）
   /// 首页 Tab 上的新帖小红点。
   Widget _buildNewPostsBadge(Widget child) {
-    if (_newPostsCount <= 0) return child;
+    final count = _newPostsBadgeNotifier.value;
+    if (count <= 0) return child;
     return Badge.count(
-      count: _newPostsCount,
+      count: count,
       backgroundColor: AppColors.error,
       textColor: Colors.white,
       child: child,
@@ -1386,7 +1413,7 @@ class _IndexPageState extends State<IndexPage>
   }
 
   Widget _buildMessageIcon({required bool isSelected}) {
-    final totalUnread = _unreadCount + _noticeUnreadCount;
+    final totalUnread = _unreadBadgeNotifier.value;
 
     return Stack(
       clipBehavior: Clip.none,

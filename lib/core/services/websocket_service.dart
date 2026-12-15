@@ -50,6 +50,9 @@ class WebSocketService {
 
   WebSocketChannel? _channel;
   Timer? _pingTimer;
+  Timer? _reconnectTimer;
+  int _reconnectAttempt = 0;
+  bool _manuallyDisconnected = false;
   final _messageController = StreamController<dynamic>.broadcast();
   final _relevantUsersController = StreamController<List<dynamic>>.broadcast();
   final _contactsController = StreamController<List<ChatContact>>.broadcast();
@@ -76,6 +79,10 @@ class WebSocketService {
     // For now, if channel exists, assume connected.
     if (_channel != null) return;
 
+    _manuallyDisconnected = false;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+
     final uri =
         Uri.parse('wss://ssemarket.cn/websocket/auth/chat?token=$token');
 
@@ -86,6 +93,7 @@ class WebSocketService {
 
       _channel!.stream.listen(
         (data) {
+          _reconnectAttempt = 0;
           try {
             final decoded = jsonDecode(data);
             if (decoded is Map && decoded.containsKey('relevantUsers')) {
@@ -107,11 +115,11 @@ class WebSocketService {
         },
         onError: (error) {
           print('WebSocket error: $error');
-          _closeConnection();
+          _handleConnectionLost();
         },
         onDone: () {
           print('WebSocket closed');
-          _closeConnection();
+          _handleConnectionLost();
         },
       );
 
@@ -120,11 +128,42 @@ class WebSocketService {
     } catch (e) {
       print('WebSocket connection failed: $e');
       _closeConnection();
+      _scheduleReconnect();
     }
   }
 
   void disconnect() {
+    _manuallyDisconnected = true;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
     _closeConnection();
+  }
+
+  /// 连接异常断开后按退避间隔自动重连，避免未读数长期停止更新。
+  void _handleConnectionLost() {
+    final wasConnected = _channel != null || _pingTimer != null;
+    _closeConnection();
+    if (wasConnected) _scheduleReconnect();
+  }
+
+  void _scheduleReconnect() {
+    if (_manuallyDisconnected || _reconnectTimer != null) return;
+    if (!StorageService().isLoggedIn || StorageService().token.isEmpty) return;
+    const delays = <Duration>[
+      Duration(seconds: 2),
+      Duration(seconds: 5),
+      Duration(seconds: 10),
+      Duration(seconds: 20),
+      Duration(seconds: 30),
+    ];
+    final delay =
+        delays[_reconnectAttempt.clamp(0, delays.length - 1)];
+    _reconnectAttempt++;
+    _reconnectTimer = Timer(delay, () {
+      _reconnectTimer = null;
+      if (_manuallyDisconnected) return;
+      connect();
+    });
   }
 
   void _closeConnection() {
@@ -146,7 +185,7 @@ class WebSocketService {
           _channel!.sink.add(jsonEncode(beat));
         } catch (e) {
           print('WebSocket ping failed: $e');
-          disconnect();
+          _handleConnectionLost();
         }
       } else {
         timer.cancel();

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:sse_market_x/shared/components/markdown/latex_markdown.dart';
+import 'package:sse_market_x/shared/components/media/cached_image.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
 
 /// Markdown语法帮助页面
@@ -179,6 +180,7 @@ class _MarkdownHelpPageState extends State<MarkdownHelpPage> {
             ),
             child: MarkdownBody(
               data: item.example,
+              imageBuilder: cachedMarkdownImageBuilder,
               styleSheet: getAdaptiveMarkdownStyleSheet(context).copyWith(
                 p: TextStyle(fontSize: 14, color: context.textPrimaryColor),
                 h1: TextStyle(
@@ -296,6 +298,7 @@ class _MarkdownHelpPageState extends State<MarkdownHelpPage> {
                     )
                   : MarkdownBody(
                       data: _practiceController.text,
+                      imageBuilder: cachedMarkdownImageBuilder,
                       styleSheet:
                           getAdaptiveMarkdownStyleSheet(context).copyWith(
                         p: TextStyle(

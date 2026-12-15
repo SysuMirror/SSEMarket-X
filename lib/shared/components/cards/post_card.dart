@@ -41,12 +41,17 @@ class PostCard extends StatefulWidget {
 class _PostCardState extends State<PostCard> {
   late bool _isLiked;
   late int _likeCount;
+  String _excerpt = '';
+  List<String> _previewImages = const <String>[];
+  String _hotExcerpt = '';
+  List<String> _hotImages = const <String>[];
 
   @override
   void initState() {
     super.initState();
     _isLiked = widget.post.isLiked;
     _likeCount = widget.post.likeCount;
+    _computeDerived();
   }
 
   @override
@@ -55,6 +60,26 @@ class _PostCardState extends State<PostCard> {
     if (oldWidget.post.id != widget.post.id) {
       _isLiked = widget.post.isLiked;
       _likeCount = widget.post.likeCount;
+    }
+    if (oldWidget.post.content != widget.post.content ||
+        oldWidget.post.photos != widget.post.photos ||
+        oldWidget.post.hotComment?.content != widget.post.hotComment?.content) {
+      _computeDerived();
+    }
+  }
+
+  /// 摘要/预览图/热评解析只在帖子内容变化时计算一次，避免每次 build 重复跑正则。
+  void _computeDerived() {
+    final content = widget.post.content;
+    _excerpt = content.replaceAll(_mdImageRe, '').trim();
+    _previewImages = _extractPreviewImages(content);
+    final hc = widget.post.hotComment;
+    if (hc != null) {
+      _hotExcerpt = _hotCommentExcerpt(hc.content);
+      _hotImages = _hotCommentImages(hc.content);
+    } else {
+      _hotExcerpt = '';
+      _hotImages = const <String>[];
     }
   }
 
@@ -345,10 +370,10 @@ class _PostCardState extends State<PostCard> {
           SizedBox(height: widget.isDense ? 4 : 8),
         ],
         // 内容预览：非紧凑模式显示，或者紧凑模式下显式开启显示
-        if (_excerptText(widget.post.content).isNotEmpty &&
+        if (_excerpt.isNotEmpty &&
             (!widget.isDense || widget.showContentInDense)) ...[
           Text(
-            _excerptText(widget.post.content),
+            _excerpt,
             maxLines: widget.isDense ? 2 : 3,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -359,7 +384,7 @@ class _PostCardState extends State<PostCard> {
           ),
         ],
         // 图片九宫格预览（不配图时无内容；点击打开全屏图片查看器）
-        _buildImageGrid(_extractPreviewImages()),
+        _buildImageGrid(_previewImages),
         // 如果有 topWidget（通常包含了分区信息），则不在这里重复显示分区
         if (widget.post.partition.isNotEmpty &&
             widget.topWidget == null &&
@@ -386,6 +411,7 @@ class _PostCardState extends State<PostCard> {
 
   static final RegExp _mdImageRe =
       RegExp(r'!\[[^\]]*?\]\(\s*([^\s)]+)\s*\)?', dotAll: true);
+  static final RegExp _whitespaceRe = RegExp(r'\s+');
 
   /// 热门评论纯文本摘要：去掉 markdown 图片语法，最多 50 字。
   String _hotCommentExcerpt(String content) {
@@ -398,7 +424,7 @@ class _PostCardState extends State<PostCard> {
   List<String> _hotCommentImages(String content) {
     final imgs = <String>[];
     for (final m in _mdImageRe.allMatches(content)) {
-      final url = (m.group(1) ?? '').replaceAll(RegExp(r'\s+'), '');
+      final url = (m.group(1) ?? '').replaceAll(_whitespaceRe, '');
       if (url.isNotEmpty) imgs.add(url);
       if (imgs.length >= 3) break;
     }
@@ -409,8 +435,8 @@ class _PostCardState extends State<PostCard> {
   Widget _buildHotComment() {
     final hc = widget.post.hotComment;
     if (hc == null) return const SizedBox.shrink();
-    final excerpt = _hotCommentExcerpt(hc.content);
-    final images = _hotCommentImages(hc.content);
+    final excerpt = _hotExcerpt;
+    final images = _hotImages;
     if (excerpt.isEmpty && images.isEmpty) return const SizedBox.shrink();
     final name = hc.userName.isNotEmpty ? hc.userName : '匿名用户';
     return Padding(
@@ -502,23 +528,17 @@ class _PostCardState extends State<PostCard> {
     );
   }
 
-  /// 摘要文本：去掉 markdown 图片语法，只保留纯文本。
-  String _excerptText(String content) {
-    return content.replaceAll(_mdImageRe, '').trim();
-  }
-
   /// 列表预览图：优先 Photos（`|` 分隔），不足 9 张时从正文 markdown 图片补齐。
-  List<String> _extractPreviewImages() {
+  List<String> _extractPreviewImages(String content) {
     final imgs = <String>[];
     for (final part in widget.post.photos.split('|')) {
       final url = part.trim();
       if (url.isNotEmpty && !imgs.contains(url)) imgs.add(url);
       if (imgs.length >= 9) break;
     }
-    final content = widget.post.content;
     if (imgs.length < 9 && content.isNotEmpty) {
       for (final m in _mdImageRe.allMatches(content)) {
-        final url = (m.group(1) ?? '').trim().replaceAll(RegExp(r'\s+'), '');
+        final url = (m.group(1) ?? '').trim().replaceAll(_whitespaceRe, '');
         if (url.isNotEmpty && !imgs.contains(url)) imgs.add(url);
         if (imgs.length >= 9) break;
       }

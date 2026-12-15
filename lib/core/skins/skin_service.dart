@@ -32,6 +32,7 @@ class SkinService extends ChangeNotifier {
   Timer? _ticker;
   bool _splashOpen = false;
   bool _splashSeen = false;
+  bool? _lastTickerActive;
 
   ThemeEvent? get event => _event;
   ThemeSettings get prefs => _prefs;
@@ -137,16 +138,21 @@ class SkinService extends ChangeNotifier {
       } catch (_) {}
     }
     _ticker ??= Timer.periodic(const Duration(seconds: 30), (_) {
-      // 跨零点自动结束活动
-      if (_event != null) notifyListeners();
+      // 跨零点自动结束活动：仅在生效状态真正变化时通知，避免周期性重建页面。
+      if (_event == null) return;
+      final active = eventActive;
+      if (_lastTickerActive != active) {
+        _lastTickerActive = active;
+        notifyListeners();
+      }
     });
-    try {
-      // 外观是弱功能，网络慢时不阻塞 App 启动。
-      await refresh().timeout(const Duration(seconds: 4));
-    } catch (_) {
-      _ready = true;
-      notifyListeners();
-    }
+    // 外观是弱功能：先把本地设置应用上，网络刷新放到后台，不阻塞首帧。
+    unawaited(
+      refresh().timeout(const Duration(seconds: 4)).catchError((_) {
+        _ready = true;
+        notifyListeners();
+      }),
+    );
   }
 
   Future<void> refresh() async {
@@ -190,6 +196,7 @@ class SkinService extends ChangeNotifier {
     } finally {
       _loading = false;
       _ready = true;
+      _lastTickerActive = eventActive;
       _tryOpenSplash();
       notifyListeners();
     }

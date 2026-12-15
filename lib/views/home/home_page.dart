@@ -80,7 +80,7 @@ class _PartitionState {
   }) : posts = posts ?? <PostModel>[];
 }
 
-class HomePageState extends State<HomePage> {
+class HomePageState extends State<HomePage> with WidgetsBindingObserver {
   static const int _pageSize = 10;
 
   /// 显示名称分区列表（对齐 web `CONTENT_PARTITIONS`）
@@ -158,12 +158,32 @@ class HomePageState extends State<HomePage> {
     }
     _loadUserAndInitialPosts();
     // 首页自动更新：不再等用户手动刷新，每分钟静默拉一次最新列表。
+    WidgetsBinding.instance.addObserver(this);
+    _startAutoRefreshTimer();
+  }
+
+  void _startAutoRefreshTimer() {
+    _autoRefreshTimer?.cancel();
     _autoRefreshTimer =
         Timer.periodic(const Duration(seconds: 60), (_) => _autoRefresh());
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _startAutoRefreshTimer();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      // 退后台/不可见时暂停首页静默轮询，避免无意义的后台请求。
+      _autoRefreshTimer?.cancel();
+      _autoRefreshTimer = null;
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _autoRefreshTimer?.cancel();
     _pageController.dispose();
     _tabScrollController.dispose();
@@ -228,7 +248,7 @@ class HomePageState extends State<HomePage> {
           state.feedMode = 'recommend';
         });
         if (apiPartition == _currentApiPartition) {
-          _saveCachedPosts(list);
+          _saveCachedPosts(list, apiPartition);
         }
         return;
       }
@@ -253,7 +273,7 @@ class HomePageState extends State<HomePage> {
           state.newPostsCount = 0;
         });
         if (apiPartition == _currentApiPartition) {
-          _saveCachedPosts(list);
+          _saveCachedPosts(list, apiPartition);
         }
       } else {
         setState(() => state.newPostsCount = newCount);
@@ -311,10 +331,11 @@ class HomePageState extends State<HomePage> {
   }
 
   /// 保存帖子列表到本地缓存
-  Future<void> _saveCachedPosts(List<PostModel> posts) async {
+  Future<void> _saveCachedPosts(List<PostModel> posts,
+      [String? apiPartition]) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final cacheKey = 'posts_cache_${_currentApiPartition}';
+      final cacheKey = 'posts_cache_${apiPartition ?? _currentApiPartition}';
       final jsonList = posts.map((post) => post.toJson()).toList();
       await prefs.setString(cacheKey, jsonEncode(jsonList));
     } catch (e) {
@@ -359,7 +380,9 @@ class HomePageState extends State<HomePage> {
       _partitionStates[_currentApiPartition] ?? _PartitionState();
 
   Future<void> _fetchPosts({required bool refresh, bool silent = false}) async {
-    final state = _currentState;
+    // 请求发出后用户可能已切走分区，结果需写回发起请求的分区。
+    final apiPartition = _currentApiPartition;
+    final state = _partitionStates[apiPartition] ?? _PartitionState();
     if (state.isLoading) return;
 
     // 静默刷新：不清空列表，不显示加载状态
@@ -376,18 +399,18 @@ class HomePageState extends State<HomePage> {
 
     if (!silent) {
       setState(() {
-        _partitionStates[_currentApiPartition] = newState;
+        _partitionStates[apiPartition] = newState;
       });
     }
 
     try {
-      final isHomePartition = _currentApiPartition == '主页';
+      final isHomePartition = apiPartition == '主页';
       final params = GetPostsParams(
         limit: _pageSize,
         offset: newState.offset,
         partition: isHomePartition && _featuredOnly
             ? '精华帖'
-            : _currentApiPartition,
+            : apiPartition,
         searchsort: 'home',
         searchinfo: _searchText,
         userTelephone: _user.phone,
@@ -407,6 +430,12 @@ class HomePageState extends State<HomePage> {
         // 静默刷新模式：不立即更新列表，只记录新帖子数量
         final existingIds = state.posts.map((p) => p.id).toSet();
         newCount = list.where((p) => !existingIds.contains(p.id)).length;
+        if (newCount == 0 &&
+            feed.feedMode == state.feedMode &&
+            state.hasLoadedOnce) {
+          // 内容与流模式均未变化：跳过 setState，避免重建整个首页。
+          return;
+        }
         finalPosts = state.posts; // 保持原列表
       } else {
         // 正常刷新或加载更多；推荐流下内容会轮换，直接替换。
@@ -427,21 +456,21 @@ class HomePageState extends State<HomePage> {
 
       if (!mounted) return;
       setState(() {
-        _partitionStates[_currentApiPartition] = updated;
+        _partitionStates[apiPartition] = updated;
       });
 
       // 保存到缓存（仅在默认主页时间流时，避免把排序/精华结果当作默认缓存）
       if (!silent &&
           refresh &&
-          _currentApiPartition == '主页' &&
+          apiPartition == '主页' &&
           !_featuredOnly &&
           _homeOrderBy == 'time_desc') {
-        _saveCachedPosts(finalPosts);
+        _saveCachedPosts(finalPosts, apiPartition);
       }
     } finally {
       if (mounted && !silent) {
-        final st = _partitionStates[_currentApiPartition] ?? _PartitionState();
-        _partitionStates[_currentApiPartition] = _PartitionState(
+        final st = _partitionStates[apiPartition] ?? _PartitionState();
+        _partitionStates[apiPartition] = _PartitionState(
           posts: st.posts,
           offset: st.offset,
           hasMore: st.hasMore,

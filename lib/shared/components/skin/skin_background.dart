@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:sse_market_x/core/services/media_cache_service.dart';
 import 'package:sse_market_x/core/skins/skin_service.dart';
+import 'package:sse_market_x/shared/components/media/cached_image.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
 
 /// 全站皮肤背景层 + 开场画面。
@@ -27,15 +29,20 @@ class SkinBackground extends StatelessWidget {
         final baseColor = dark ? const Color(0xFF0F172A) : AppColors.background;
         final hasImage = asset != null || networkUrl != null;
 
-        return Stack(
-          fit: StackFit.expand,
-          children: [
+        return SkinScope(
+          notifier: skin,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
             ColoredBox(color: baseColor),
             if (networkUrl != null)
-              Image.network(
-                networkUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              SizedBox.expand(
+                child: CachedImage(
+                  imageUrl: networkUrl,
+                  fit: BoxFit.cover,
+                  category: CacheCategory.other,
+                  errorWidget: const SizedBox.shrink(),
+                ),
               )
             else if (asset != null)
               Image.asset(
@@ -53,6 +60,7 @@ class SkinBackground extends StatelessWidget {
             if (skin.splashOpen && skin.splashAsset(wide: wide) != null)
               _SkinSplashOverlay(asset: skin.splashAsset(wide: wide)!),
           ],
+          ),
         );
       },
     );

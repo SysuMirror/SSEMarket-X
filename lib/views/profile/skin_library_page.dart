@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:sse_market_x/core/api/api_service.dart';
+import 'package:sse_market_x/core/services/media_cache_service.dart';
 import 'package:sse_market_x/core/skins/skin_models.dart';
 import 'package:sse_market_x/core/skins/skin_service.dart';
+import 'package:sse_market_x/shared/components/media/cached_image.dart';
 import 'package:sse_market_x/shared/components/overlays/custom_dialog.dart';
 import 'package:sse_market_x/shared/components/utils/snackbar_helper.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
@@ -682,10 +684,11 @@ class _SkinLibraryPageState extends State<SkinLibraryPage> {
         children: [
           AspectRatio(
             aspectRatio: 16 / 9,
-            child: Image.network(
-              skin.desktopUrl,
+            child: CachedImage(
+              imageUrl: skin.desktopUrl,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
+              category: CacheCategory.other,
+              errorWidget: Container(
                 color: context.backgroundColor,
                 alignment: Alignment.center,
                 child: Icon(Icons.image_not_supported_outlined,

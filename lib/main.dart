@@ -20,14 +20,17 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   usePathUrlStrategy(); // Use path URL strategy for web
   await StorageService().init();
-  await MediaCacheService().init();
-  await BlurEffectService().init();
-  await DesktopLayoutPreferenceService().init();
-  // 本地通知初始化（HarmonyOS 走原生通道，Web 自动跳过）
-  await NewPostsService().init();
-  await MiniProgramHistoryService().init();
-  await ThemeModeService().init();
-  await SkinService().init();
+  // 其余本地初始化互不依赖，并行执行以缩短冷启动时间。
+  await Future.wait<void>([
+    MediaCacheService().init(),
+    BlurEffectService().init(),
+    DesktopLayoutPreferenceService().init(),
+    // 本地通知初始化（HarmonyOS 走原生通道，Web 自动跳过）
+    NewPostsService().init(),
+    MiniProgramHistoryService().init(),
+    ThemeModeService().init(),
+    SkinService().init(),
+  ]);
   runApp(const MyApp());
 }
 

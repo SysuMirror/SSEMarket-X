@@ -5,6 +5,7 @@ import 'package:sse_market_x/core/api/api_service.dart';
 import 'package:sse_market_x/core/models/staff_alias_model.dart';
 import 'package:sse_market_x/views/post/markdown_help_page.dart';
 import 'package:sse_market_x/shared/components/markdown/latex_markdown.dart';
+import 'package:sse_market_x/shared/components/media/cached_image.dart';
 import 'package:sse_market_x/shared/components/media/image_editor.dart';
 import 'package:sse_market_x/shared/components/utils/snackbar_helper.dart';
 import 'package:sse_market_x/shared/components/inputs/toolbar_icon_button.dart';
@@ -617,6 +618,7 @@ class _CommentInputState extends State<CommentInput> {
             )
           : MarkdownBody(
               data: _controller.text,
+              imageBuilder: cachedMarkdownImageBuilder,
               styleSheet: getAdaptiveMarkdownStyleSheet(context).copyWith(
                 p: TextStyle(
                   fontSize: 14,
