@@ -12,6 +12,7 @@ import 'package:sse_market_x/core/api/api_service.dart';
 import 'package:sse_market_x/core/services/media_cache_service.dart';
 import 'package:sse_market_x/core/services/mention_service.dart';
 import 'package:sse_market_x/shared/components/media/image_viewer.dart';
+import 'package:sse_market_x/shared/components/media/web_network_image.dart';
 import 'package:sse_market_x/shared/components/utils/snackbar_helper.dart';
 import 'package:sse_market_x/shared/components/music/post_music_card.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
@@ -685,11 +686,10 @@ class _CachedMarkdownImageState extends State<_CachedMarkdownImage>
     }
 
     final Widget imageWidget = kIsWeb
-        ? Image.network(
+        ? WebNetworkImage(
             _originalUrl,
             fit: BoxFit.fitWidth, // 保持宽度适配，不压缩高度
             width: double.infinity,
-            webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
             errorBuilder: (_, __, ___) => Container(
               height: 120,
               color: context.backgroundColor,

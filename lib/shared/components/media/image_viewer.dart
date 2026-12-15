@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:sse_market_x/core/services/media_cache_service.dart';
+import 'package:sse_market_x/shared/components/media/web_network_image.dart';
 
 /// 全屏图片查看器 - 支持多图浏览和原图分辨率查看
 class ImageViewer extends StatefulWidget {
@@ -481,10 +482,9 @@ class _ImagePageStateWidget extends State<_ImagePage>
             child: _isLoading
                 ? const CircularProgressIndicator(color: Colors.white)
                 : kIsWeb
-                    ? Image.network(
+                    ? WebNetworkImage(
                         widget.imageUrl,
                         fit: BoxFit.contain,
-                        webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
                         errorBuilder: (_, __, ___) => const Icon(
                             Icons.broken_image,
                             color: Colors.white,

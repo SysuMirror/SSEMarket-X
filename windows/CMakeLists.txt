@@ -57,6 +57,13 @@ add_subdirectory("runner")
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
+# flutter_local_notifications_windows 1.x 的 C++/WinRT 头在 C++17 下会包含
+# <experimental/coroutine>，VS 2026 的 MSVC 对它直接报错（STL1011）；上游 4.x 同样改用 C++20。
+if(TARGET flutter_local_notifications_windows)
+  set_target_properties(flutter_local_notifications_windows PROPERTIES
+    CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+endif()
+
 
 # === Installation ===
 # Support files are copied into place next to the executable, so that it can

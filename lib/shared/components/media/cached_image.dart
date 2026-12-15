@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:sse_market_x/core/services/media_cache_service.dart';
+import 'package:sse_market_x/shared/components/media/web_network_image.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
 
 /// 支持缓存的网络图片组件
@@ -207,13 +208,11 @@ class _CachedImageState extends State<CachedImage>
       // Web 端直接使用网络图片
       child = FadeTransition(
         opacity: _fadeAnimation,
-        child: Image.network(
+        child: WebNetworkImage(
           widget.imageUrl,
           width: widget.width,
           height: widget.height,
           fit: widget.fit,
-          // Web：用 HTML <img> 渲染跨域图片，避免 CanvasKit fetch 被 CORS 拦截。
-          webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
           errorBuilder: (context, error, stackTrace) {
             return widget.errorWidget ?? _buildErrorWidget(context);
           },

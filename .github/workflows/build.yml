@@ -3,6 +3,11 @@ name: Build and Release
 permissions:
   contents: write
 
+# 各平台统一使用同一个 Flutter 版本；Windows ARM64 没有现成 SDK 包，按同一标签从源码克隆。
+# 3.38.x 不认识 VS 2026（runner 镜像自带），Windows 任务会因 CMake 找不到 VS 2019 而失败。
+env:
+  FLUTTER_VERSION: '3.50.3'
+
 on:
   push:
     tags:
@@ -25,6 +30,8 @@ jobs:
       
       - name: Setup Flutter
         uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
 
       - name: Decode Keystore
         run: |
@@ -69,6 +76,8 @@ jobs:
       
       - name: Setup Flutter
         uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
 
       - name: Build Windows (x64)
         run: flutter build windows --release
@@ -96,7 +105,7 @@ jobs:
       
       - name: Clone Flutter SDK from GitHub
         run: |
-          git clone -b main https://github.com/flutter/flutter.git $HOME/flutter
+          git clone -b $env:FLUTTER_VERSION https://github.com/flutter/flutter.git $HOME/flutter
           echo "$HOME/flutter/bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       
       - name: Initialize Flutter SDK
@@ -144,6 +153,8 @@ jobs:
       
       - name: Setup Flutter
         uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
 
       - name: Build Linux (x64)
         run: flutter build linux --release
@@ -169,6 +180,8 @@ jobs:
       
       - name: Setup Flutter
         uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
 
       - name: Build macOS (Universal)
         run: flutter build macos --release
@@ -194,6 +207,8 @@ jobs:
       
       - name: Setup Flutter
         uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
       
       - name: Build iOS (no codesign)
         run: flutter build ios --release --no-codesign
@@ -245,6 +260,7 @@ jobs:
       
       - name: Get dependencies
         run: |
+          cp pubspec_overrides.ohos.yaml pubspec_overrides.yaml
           mv ohos/build-profile.template.json5 ohos/build-profile.json5
           flutter pub get
       
