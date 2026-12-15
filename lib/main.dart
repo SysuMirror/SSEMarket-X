@@ -8,6 +8,7 @@ import 'package:sse_market_x/core/services/blur_effect_service.dart';
 import 'package:sse_market_x/core/services/desktop_layout_preference_service.dart';
 import 'package:sse_market_x/core/services/new_posts_service.dart';
 import 'package:sse_market_x/core/services/mini_program_history_service.dart';
+import 'package:sse_market_x/core/services/theme_mode_service.dart';
 import 'package:sse_market_x/core/skins/skin_service.dart';
 import 'package:sse_market_x/shared/components/skin/skin_background.dart';
 import 'package:sse_market_x/shared/components/music/music_mini_bar.dart';
@@ -25,6 +26,7 @@ void main() async {
   // 本地通知初始化（HarmonyOS 走原生通道，Web 自动跳过）
   await NewPostsService().init();
   await MiniProgramHistoryService().init();
+  await ThemeModeService().init();
   await SkinService().init();
   runApp(const MyApp());
 }
@@ -35,13 +37,17 @@ class MyApp extends StatelessWidget {
   // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
-      title: '软工集市',
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.system, // 跟随系统设置
-      routerConfig: appRouter,
-      builder: (context, child) {
+    final themeService = ThemeModeService();
+    return ListenableBuilder(
+      listenable: themeService,
+      builder: (context, _) {
+        return MaterialApp.router(
+          title: '软工集市',
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: themeService.mode, // 跟随系统 / 日间 / 夜间
+          routerConfig: appRouter,
+          builder: (context, child) {
         // 限制系统字体缩放范围，避免 UI 布局异常
         final mediaQuery = MediaQuery.of(context);
         final scale = mediaQuery.textScaler.scale(1.0).clamp(0.85, 1.15);
@@ -59,6 +65,8 @@ class MyApp extends StatelessWidget {
               ],
             ),
           ),
+        );
+          },
         );
       },
     );

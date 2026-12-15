@@ -21,6 +21,7 @@ class HomeHeader extends StatelessWidget {
   final VoidCallback? onMiniProgramsTap;
   final VoidCallback? onXiaoQiuTap;
   final VoidCallback? onAvatarTap;
+  final VoidCallback? onMessagesTap;
   final bool showAvatar;
   final bool showAddButton;
 
@@ -38,6 +39,7 @@ class HomeHeader extends StatelessWidget {
     this.onMiniProgramsTap,
     this.onXiaoQiuTap,
     this.onAvatarTap,
+    this.onMessagesTap,
     this.showAvatar = true,
     this.showAddButton = true,
   });
@@ -106,30 +108,27 @@ class HomeHeader extends StatelessWidget {
                     ),
                     const SizedBox(width: 12),
                   ],
-                  // 搜索入口放到右上角：标题区保留品牌名，右侧为在线人数 + 搜索 + 发帖。
-                  // 空间不足时整体等比缩小，避免出现「软…」这种截断。
+                  // 标题区改为在线人数入口；空间不足时整体等比缩小。
                   Expanded(
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
-                        child: Text(
-                          '软工集市',
-                          maxLines: 1,
-                          softWrap: false,
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.2,
-                            color: context.textPrimaryColor,
-                          ),
-                        ),
+                        child: const PresenceHeaderButton(),
                       ),
                     ),
                   ),
-                  // 在线人数收成一个图标 + 数字角标，点开看详情。
-                  const PresenceIconButton(),
+                  // 通讯录（消息列表）入口。
+                  IconButton(
+                    tooltip: '通讯录',
+                    onPressed: onMessagesTap,
+                    icon: Icon(
+                      Icons.contacts_outlined,
+                      size: 22,
+                      color: context.textPrimaryColor,
+                    ),
+                  ),
                   if (onMiniProgramsTap != null)
                     IconButton(
                       tooltip: '小程序',

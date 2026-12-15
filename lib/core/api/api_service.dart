@@ -34,6 +34,11 @@ class GetPostsParams {
   final String userTelephone;
   final String tag;
 
+  /// 主页排序：time|like|comment|browse 搭配 _desc / _asc；空串走后端默认。
+  final String orderBy;
+  final String timeFrom;
+  final String timeTo;
+
   const GetPostsParams({
     required this.limit,
     required this.offset,
@@ -42,6 +47,9 @@ class GetPostsParams {
     required this.searchinfo,
     required this.userTelephone,
     required this.tag,
+    this.orderBy = '',
+    this.timeFrom = '',
+    this.timeTo = '',
   });
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -52,6 +60,9 @@ class GetPostsParams {
         'searchinfo': searchinfo,
         'userTelephone': userTelephone,
         'tag': tag,
+        'orderBy': orderBy,
+        'timeFrom': timeFrom,
+        'timeTo': timeTo,
       };
 }
 
@@ -306,7 +317,6 @@ class ApiService {
         Uri.parse('$_baseUrl/auth/recommendation/settings'),
         headers: <String, String>{
           'Content-Type': 'application/json',
-          'Cache-Control': 'no-store',
           'Authorization': 'Bearer $token',
         },
       );
@@ -399,7 +409,6 @@ class ApiService {
         Uri.parse('$_baseUrl/auth/badges'),
         headers: <String, String>{
           'Content-Type': 'application/json',
-          'Cache-Control': 'no-store',
           'Authorization': 'Bearer $token',
         },
       );
@@ -423,7 +432,6 @@ class ApiService {
         Uri.parse('$_baseUrl/badges/user/$userId'),
         headers: <String, String>{
           'Accept': 'application/json',
-          'Cache-Control': 'no-store',
         },
       );
       if (response.statusCode != 200) return null;
@@ -452,7 +460,6 @@ class ApiService {
         Uri.parse('$_baseUrl/badges/worn?ids=${ids.join(',')}'),
         headers: <String, String>{
           'Accept': 'application/json',
-          'Cache-Control': 'no-store',
         },
       );
       if (response.statusCode != 200) return result;
@@ -1519,7 +1526,6 @@ class ApiService {
       final response = await http.get(
         Uri.parse('$_baseUrl/skins/share/${Uri.encodeComponent(token0)}'),
         headers: <String, String>{
-          'Cache-Control': 'no-store',
           if (token.isNotEmpty) 'Authorization': 'Bearer $token',
         },
       );

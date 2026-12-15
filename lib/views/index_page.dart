@@ -69,9 +69,14 @@ class _DetailNavigatorObserver extends NavigatorObserver {
   }
 }
 
-class _IndexPageState extends State<IndexPage> with WidgetsBindingObserver {
+class _IndexPageState extends State<IndexPage>
+    with WidgetsBindingObserver, TickerProviderStateMixin {
   int _currentIndex = 0;
   bool _mpPanelOpen = false;
+  bool _tabSwitching = false;
+  late final AnimationController _tabTransitionController;
+  late final Animation<double> _tabFadeAnimation;
+  late final Animation<Offset> _tabSlideAnimation;
   int? _selectedPostId; // For desktop 3-column layout
   PostModel? _selectedPost; // Store selected post model for init data
   int?
@@ -129,6 +134,24 @@ class _IndexPageState extends State<IndexPage> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    // 移动端切 Tab 过渡动画：先淡出/微位移，再切换内容并淡入。
+    _tabTransitionController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 160),
+      reverseDuration: const Duration(milliseconds: 90),
+      value: 1,
+    );
+    _tabFadeAnimation = CurvedAnimation(
+      parent: _tabTransitionController,
+      curve: Curves.easeOut,
+    );
+    _tabSlideAnimation = Tween<Offset>(
+      begin: const Offset(0, 0.015),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(
+      parent: _tabTransitionController,
+      curve: Curves.easeOutCubic,
+    ));
     _sideMenuWidthValue = _layoutPrefService.sideWidth;
     _middleColumnWidth = _layoutPrefService.middleWidth;
     _layoutPrefService.sideWidthNotifier
@@ -174,6 +197,7 @@ class _IndexPageState extends State<IndexPage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _tabTransitionController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     NewPostsService().state.removeListener(_handleNewPostsChanged);
     NewPostsService().stop();
@@ -415,8 +439,11 @@ class _IndexPageState extends State<IndexPage> with WidgetsBindingObserver {
   /// Unified: [0:Home, 1:CreatePost, 2:Score, 3:Shop, 4:Message, 5:Unused, 6:Profile]
   int _getMobileTabIndex(int mobileIndex) {
     if (mobileIndex == 0) return 0; // Home
+    if (mobileIndex == 1) return 3; // Shop（闲置，移至第二位）
+    if (mobileIndex == 2) return 1; // 发帖占位
+    if (mobileIndex == 3) return 4; // Message
     if (mobileIndex == 4) return 6; // Profile
-    return mobileIndex + 1; // Score(1->2), Shop(2->3), Message(3->4)
+    return 0;
   }
 
   @override
@@ -443,167 +470,231 @@ class _IndexPageState extends State<IndexPage> with WidgetsBindingObserver {
     return Scaffold(
       backgroundColor: context.pageColor,
       extendBody: true,
-      body: IndexedStack(
-        // Remove SafeArea to allow content behind/under
-        index: _currentIndex,
-        children: [
-          _buildBodyForTab(0, isDesktop: false, isThreeColumn: false), // 首页
-          const SizedBox.shrink(), // 小秋：点击时直接打开主站对话页
-          _buildBodyForTab(3, isDesktop: false, isThreeColumn: false), // 闲置
-          _buildBodyForTab(4, isDesktop: false, isThreeColumn: false), // 消息
-          _buildBodyForTab(6, isDesktop: false, isThreeColumn: false), // 我的
-        ],
+      body: FadeTransition(
+        opacity: _tabFadeAnimation,
+        child: SlideTransition(
+          position: _tabSlideAnimation,
+          child: IndexedStack(
+            // Remove SafeArea to allow content behind/under
+            index: _currentIndex,
+            children: [
+              _buildBodyForTab(0, isDesktop: false, isThreeColumn: false), // 首页
+              _buildBodyForTab(3, isDesktop: false, isThreeColumn: false), // 闲置
+              const SizedBox.shrink(), // 发帖：点击时直接打开新建页
+              _buildBodyForTab(4, isDesktop: false, isThreeColumn: false), // 消息
+              _buildBodyForTab(6, isDesktop: false, isThreeColumn: false), // 我的
+            ],
+          ),
+        ),
       ),
       bottomNavigationBar: _mpPanelOpen
           ? null
           : ValueListenableBuilder<bool>(
-        valueListenable: BlurEffectService().enabledNotifier,
-        builder: (context, isBlurEnabled, child) {
-          Widget navContent = Container(
-            decoration: BoxDecoration(
-              color: isBlurEnabled
-                  ? context.blurBackgroundColor.withOpacity(0.82)
-                  : context.surfaceColor,
-              border: Border(
-                top: BorderSide(color: context.dividerColor, width: 0.5),
-              ),
-            ),
-            child: BottomNavigationBar(
-              currentIndex: _currentIndex,
-              type: BottomNavigationBarType.fixed,
-              backgroundColor: Colors.transparent, // Transparent for blur
-              selectedItemColor: AppColors.primary,
-              unselectedItemColor: context.textSecondaryColor,
-              elevation: 0,
-              selectedFontSize: 12,
-              unselectedFontSize: 12,
-              iconSize: 24,
-              items: [
-                BottomNavigationBarItem(
-                  icon: Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: _buildNewPostsBadge(
-                      SvgPicture.asset(
-                        'assets/icons/home_normal.svg',
-                        width: 24,
-                        height: 24,
+              valueListenable: BlurEffectService().enabledNotifier,
+              builder: (context, isBlurEnabled, child) {
+                final navContent = Container(
+                  decoration: BoxDecoration(
+                    color: isBlurEnabled
+                        ? context.blurBackgroundColor.withOpacity(0.82)
+                        : context.surfaceColor,
+                    border: Border(
+                      top: BorderSide(color: context.dividerColor, width: 0.5),
+                    ),
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 4, vertical: 4),
+                      child: Row(
+                        children: [
+                          _buildMobileNavTab(
+                            index: 0,
+                            label: '首页',
+                            icon: _buildNewPostsBadge(SvgPicture.asset(
+                              'assets/icons/home_normal.svg',
+                              width: 24,
+                              height: 24,
+                            )),
+                            activeIcon: _buildNewPostsBadge(SvgPicture.asset(
+                              'assets/icons/home_selected.svg',
+                              width: 24,
+                              height: 24,
+                            )),
+                          ),
+                          _buildMobileNavTab(
+                            index: 1,
+                            label: '闲置',
+                            icon: SvgPicture.asset(
+                              'assets/icons/shop_normal.svg',
+                              width: 24,
+                              height: 24,
+                            ),
+                            activeIcon: SvgPicture.asset(
+                              'assets/icons/shop_selected.svg',
+                              width: 24,
+                              height: 24,
+                            ),
+                          ),
+                          _buildMobilePostButton(),
+                          _buildMobileNavTab(
+                            index: 3,
+                            label: '消息',
+                            icon: _buildMessageIcon(isSelected: false),
+                            activeIcon: _buildMessageIcon(isSelected: true),
+                          ),
+                          _buildMobileNavTab(
+                            index: 4,
+                            label: '我的',
+                            icon: SvgPicture.asset(
+                              'assets/icons/profile_normal.svg',
+                              width: 24,
+                              height: 24,
+                            ),
+                            activeIcon: SvgPicture.asset(
+                              'assets/icons/profile_selected.svg',
+                              width: 24,
+                              height: 24,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                  activeIcon: Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: _buildNewPostsBadge(
-                      SvgPicture.asset(
-                        'assets/icons/home_selected.svg',
-                        width: 24,
-                        height: 24,
-                      ),
-                    ),
-                  ),
-                  label: '首页',
-                ),
-                BottomNavigationBarItem(
-                  icon: const Padding(
-                    padding: EdgeInsets.only(bottom: 4),
-                    child: Icon(Icons.auto_awesome_outlined, size: 24),
-                  ),
-                  activeIcon: const Padding(
-                    padding: EdgeInsets.only(bottom: 4),
-                    child: Icon(Icons.auto_awesome, size: 24),
-                  ),
-                  label: '小秋',
-                ),
-                BottomNavigationBarItem(
-                  icon: Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: SvgPicture.asset(
-                      'assets/icons/shop_normal.svg',
-                      width: 24,
-                      height: 24,
-                    ),
-                  ),
-                  activeIcon: Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: SvgPicture.asset(
-                      'assets/icons/shop_selected.svg',
-                      width: 24,
-                      height: 24,
-                    ),
-                  ),
-                  label: '闲置',
-                ),
-                BottomNavigationBarItem(
-                  icon: Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: _buildMessageIcon(isSelected: false),
-                  ),
-                  activeIcon: Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: _buildMessageIcon(isSelected: true),
-                  ),
-                  label: '消息',
-                ),
-                BottomNavigationBarItem(
-                  icon: Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: SvgPicture.asset(
-                      'assets/icons/profile_normal.svg',
-                      width: 24,
-                      height: 24,
-                    ),
-                  ),
-                  activeIcon: Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: SvgPicture.asset(
-                      'assets/icons/profile_selected.svg',
-                      width: 24,
-                      height: 24,
-                    ),
-                  ),
-                  label: '我的',
-                ),
-              ],
-              onTap: (index) {
-                // 小秋是主站对话页，不属于底部 Tab 的内容栈，直接打开。
-                if (index == 1) {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const XiaoQiuChatPage(),
+                );
+                if (isBlurEnabled) {
+                  return ClipRect(
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                      child: navContent,
                     ),
                   );
-                  return;
                 }
-                setState(() {
-                  _currentIndex = index;
-                });
-                // 切换到首页时触发静默后台刷新
-                if (index == 0) {
-                  _homePageKey.currentState?.silentRefresh();
-                  NewPostsService().markSeen();
-                  PresenceService().setTarget('home');
-                  setState(() => _newPostsCount = 0);
-                }
-                // 切换到消息页时刷新通知未读数（移动端：0 首页 / 1 小秋 / 2 闲置 / 3 消息 / 4 我的）
-                if (index == 3) {
-                  _fetchNoticeUnreadCount();
-                }
+                return navContent;
               },
             ),
-          );
+    );
+  }
 
-          if (isBlurEnabled) {
-            return ClipRect(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                child: navContent,
+  Widget _buildMobileNavTab({
+    required int index,
+    required String label,
+    required Widget icon,
+    required Widget activeIcon,
+  }) {
+    final selected = _currentIndex == index;
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _handleMobileTabTap(index),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: 24,
+                child: Center(child: selected ? activeIcon : icon),
               ),
-            );
-          } else {
-            return navContent;
-          }
-        },
+              const SizedBox(height: 3),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  height: 1.1,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  color:
+                      selected ? AppColors.primary : context.textSecondaryColor,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
+  }
+
+  /// 底部居中发帖按钮：占原「闲置」位置，醒目主色圆钮。
+  Widget _buildMobilePostButton() {
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: _openCreatePostPage,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primary.withOpacity(0.35),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: const Icon(Icons.add, color: Colors.white, size: 24),
+              ),
+              const SizedBox(height: 1),
+              Text(
+                '发帖',
+                style: TextStyle(
+                  fontSize: 11,
+                  height: 1.1,
+                  color: context.textSecondaryColor,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openCreatePostPage() {
+    Navigator.of(context).push(
+      MaterialPageRoute<bool>(
+        builder: (_) => CreatePostPage(apiService: widget.apiService),
+      ),
+    );
+  }
+
+  Future<void> _handleMobileTabTap(int index) async {
+    if (index == _currentIndex) {
+      if (index == 0) {
+        _homePageKey.currentState?.silentRefresh();
+        NewPostsService().markSeen();
+        setState(() => _newPostsCount = 0);
+      }
+      return;
+    }
+    if (_tabSwitching) return;
+    _tabSwitching = true;
+    await _tabTransitionController.reverse();
+    if (!mounted) {
+      _tabSwitching = false;
+      return;
+    }
+    setState(() => _currentIndex = index);
+    // 切换到首页时触发静默后台刷新
+    if (index == 0) {
+      _homePageKey.currentState?.silentRefresh();
+      NewPostsService().markSeen();
+      PresenceService().setTarget('home');
+      setState(() => _newPostsCount = 0);
+    }
+    // 切换到消息页时刷新通知未读数
+    if (index == 3) {
+      _fetchNoticeUnreadCount();
+    }
+    await _tabTransitionController.forward();
+    _tabSwitching = false;
   }
 
   Widget _buildDesktopLayout({required bool isThreeColumn}) {
@@ -937,7 +1028,14 @@ class _IndexPageState extends State<IndexPage> with WidgetsBindingObserver {
           key: _homePageKey,
           apiService: widget.apiService,
           showHeaderAvatar: !isDesktop,
-          showHeaderAddButton: !isDesktop,
+          showHeaderAddButton: false,
+          onMessagesTap: () {
+            if (isDesktop) {
+              setState(() => _currentIndex = 4);
+            } else {
+              _handleMobileTabTap(3);
+            }
+          },
           // 微信式下拉：打开小程序面板（目录/票据来自小程序开放平台）。
           onMiniProgramsPullDown: () => showMiniProgramDrawer(context),
           onPanelOpenChanged: (open) {

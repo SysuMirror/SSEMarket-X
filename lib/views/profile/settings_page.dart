@@ -4,6 +4,7 @@ import 'package:sse_market_x/core/api/api_service.dart';
 import 'package:sse_market_x/core/models/recommendation_model.dart';
 import 'package:sse_market_x/core/services/worn_badge_service.dart';
 import 'package:sse_market_x/core/services/mention_service.dart';
+import 'package:sse_market_x/core/services/theme_mode_service.dart';
 import 'package:sse_market_x/core/services/media_cache_service.dart';
 import 'package:sse_market_x/core/services/storage_service.dart';
 import 'package:sse_market_x/core/services/watch_later_service.dart';
@@ -311,6 +312,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ],
             ),
             _buildSectionTitle('外观与皮肤'),
+            _buildThemeModeSection(),
             _buildSkinSection(),
             _buildSectionTitle('推荐设置'),
             SettingsListGroup(
@@ -529,6 +531,53 @@ class _SettingsPageState extends State<SettingsPage> {
     if (mounted) {
       SnackBarHelper.show(context, '已恢复默认多栏宽度');
     }
+  }
+
+  /// 日间 / 夜间 / 跟随系统外观模式切换。
+  Widget _buildThemeModeSection() {
+    final service = ThemeModeService();
+    return AnimatedBuilder(
+      animation: service,
+      builder: (context, _) {
+        final mode = service.mode;
+        Widget chip(String label, ThemeMode value) => ChoiceChip(
+              label: Text(label, style: const TextStyle(fontSize: 12)),
+              selected: mode == value,
+              onSelected: (_) => service.setMode(value),
+            );
+        return Container(
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+          decoration: BoxDecoration(
+            color: context.surfaceColor,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '外观模式',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: context.textPrimaryColor,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  chip('跟随系统', ThemeMode.system),
+                  chip('日间模式', ThemeMode.light),
+                  chip('夜间模式', ThemeMode.dark),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Widget _buildSkinSection() {

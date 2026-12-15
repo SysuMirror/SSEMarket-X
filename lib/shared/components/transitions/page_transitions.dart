@@ -20,20 +20,21 @@ class CustomPageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    // 性能优化版本：仅保留最核心的左滑进入动画
-    // 移除了视差（SlideOut）和淡入（FadeIn）叠加，大幅降低 GPU 和 Raster 线程压力
-    // 解决了旧版 Flutter 引擎和低端设备上的丢帧卡顿问题
-    return SlideTransition(
-      position: Tween<Offset>(
-        begin: const Offset(1.0, 0.0),
-        end: Offset.zero,
-      ).animate(CurvedAnimation(
-        parent: animation,
-        // 使用标准的 fastOutSlowIn (Material 标准 ease)
-        // 这种曲线符合物理直觉，且计算开销小
-        curve: Curves.fastOutSlowIn,
-      )),
-      child: child,
+    // 轻量淡入 + 轻微位移，避免整屏硬滑造成的突兀感。
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0.12, 0.0),
+          end: Offset.zero,
+        ).animate(curved),
+        child: child,
+      ),
     );
   }
 }
@@ -48,22 +49,24 @@ class SlidePageRoute<T> extends PageRouteBuilder<T> {
   }) : super(
           pageBuilder: (context, animation, secondaryAnimation) => page,
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            final slideIn = Tween<Offset>(
-              begin: const Offset(1.0, 0.0),
-              end: Offset.zero,
-            ).animate(CurvedAnimation(
+            final curved = CurvedAnimation(
               parent: animation,
               curve: Curves.easeOutCubic,
               reverseCurve: Curves.easeInCubic,
-            ));
-
-            return SlideTransition(
-              position: slideIn,
-              child: child,
+            );
+            return FadeTransition(
+              opacity: curved,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0.12, 0.0),
+                  end: Offset.zero,
+                ).animate(curved),
+                child: child,
+              ),
             );
           },
-          transitionDuration: const Duration(milliseconds: 350),
-          reverseTransitionDuration: const Duration(milliseconds: 300),
+          transitionDuration: const Duration(milliseconds: 280),
+          reverseTransitionDuration: const Duration(milliseconds: 220),
         );
 }
 

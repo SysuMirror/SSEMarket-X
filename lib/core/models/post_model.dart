@@ -84,6 +84,7 @@ class PostModel {
   final bool isPinned; // 当前是否置顶态
   final bool isOwner; // 当前登录用户是否作者
   final bool isLottery; // 是否抽奖帖
+  final String photos; // 帖子配图字段：url1|url2
 
   const PostModel({
     required this.id,
@@ -114,6 +115,7 @@ class PostModel {
     this.isPinned = false,
     this.isOwner = false,
     this.isLottery = false,
+    this.photos = '',
   });
 
   PostModel copyWithPrivacy(bool isPrivate) {
@@ -146,6 +148,7 @@ class PostModel {
       isPinned: isPinned,
       isOwner: isOwner,
       isLottery: isLottery,
+      photos: photos,
     );
   }
 
@@ -179,6 +182,7 @@ class PostModel {
       isPinned: isPinned,
       isOwner: isOwner,
       isLottery: isLottery,
+      photos: photos,
     );
   }
 
@@ -213,6 +217,7 @@ class PostModel {
       isPinned: isPinned,
       isOwner: isOwner,
       isLottery: isLottery,
+      photos: photos,
     );
   }
 
@@ -269,6 +274,7 @@ class PostModel {
       'Heat': heat,
       'Coin': coinCount,
       'MyCoins': myCoins,
+      'Photos': photos,
     };
   }
 
@@ -382,6 +388,7 @@ class PostModel {
       isPinned: _readBool(['isPinned', 'IsPinned']),
       isOwner: _readBool(['isOwner', 'IsOwner']),
       isLottery: _readBool(['IsLottery', 'isLottery']),
+      photos: _readString(['Photos', 'photos']),
     );
   }
 

@@ -18,7 +18,7 @@ class PresenceIconButton extends StatelessWidget {
         final online = snapshot?.online ?? 0;
         return IconButton(
           tooltip: '在线人数',
-          onPressed: () => _showDetails(context, snapshot),
+          onPressed: () => showDetails(context, snapshot),
           icon: Stack(
             clipBehavior: Clip.none,
             children: [
@@ -59,7 +59,7 @@ class PresenceIconButton extends StatelessWidget {
     );
   }
 
-  void _showDetails(BuildContext context, dynamic snapshot) {
+  static void showDetails(BuildContext context, dynamic snapshot) {
     final online = snapshot?.online ?? 0;
     final viewers = snapshot?.viewers ?? 0;
     final scene = PresenceService().scene;
@@ -163,6 +163,55 @@ class PresenceIconButton extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// 首页标题位置的在线人数入口：绿色圆点 + “在线人数 N”，点开查看详情。
+class PresenceHeaderButton extends StatelessWidget {
+  const PresenceHeaderButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final presence = PresenceService();
+    return ValueListenableBuilder(
+      valueListenable: presence.snapshot,
+      builder: (context, snapshot, _) {
+        final online = snapshot?.online ?? 0;
+        return Tooltip(
+          message: '在线人数',
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => PresenceIconButton.showDetails(context, snapshot),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF22C55E),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '在线人数 $online',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: context.textPrimaryColor,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );

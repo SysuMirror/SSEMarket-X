@@ -7,6 +7,7 @@ import 'package:sse_market_x/core/services/media_cache_service.dart';
 import 'package:sse_market_x/core/skins/skin_service.dart';
 import 'package:sse_market_x/shared/components/badges/worn_badge_image.dart';
 import 'package:sse_market_x/shared/components/media/cached_image.dart';
+import 'package:sse_market_x/shared/components/media/image_viewer.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
 
 class PostCard extends StatefulWidget {
@@ -344,10 +345,10 @@ class _PostCardState extends State<PostCard> {
           SizedBox(height: widget.isDense ? 4 : 8),
         ],
         // 内容预览：非紧凑模式显示，或者紧凑模式下显式开启显示
-        if (widget.post.content.isNotEmpty &&
+        if (_excerptText(widget.post.content).isNotEmpty &&
             (!widget.isDense || widget.showContentInDense)) ...[
           Text(
-            widget.post.content,
+            _excerptText(widget.post.content),
             maxLines: widget.isDense ? 2 : 3,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -357,6 +358,8 @@ class _PostCardState extends State<PostCard> {
             ),
           ),
         ],
+        // 图片九宫格预览（不配图时无内容；点击打开全屏图片查看器）
+        _buildImageGrid(_extractPreviewImages()),
         // 如果有 topWidget（通常包含了分区信息），则不在这里重复显示分区
         if (widget.post.partition.isNotEmpty &&
             widget.topWidget == null &&
@@ -382,7 +385,7 @@ class _PostCardState extends State<PostCard> {
   }
 
   static final RegExp _mdImageRe =
-      RegExp(r'!\[[^\]]*?\]\(\s*([^)]+?)\s*\)', dotAll: true);
+      RegExp(r'!\[[^\]]*?\]\(\s*([^\s)]+)\s*\)?', dotAll: true);
 
   /// 热门评论纯文本摘要：去掉 markdown 图片语法，最多 50 字。
   String _hotCommentExcerpt(String content) {
@@ -495,6 +498,87 @@ class _PostCardState extends State<PostCard> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// 摘要文本：去掉 markdown 图片语法，只保留纯文本。
+  String _excerptText(String content) {
+    return content.replaceAll(_mdImageRe, '').trim();
+  }
+
+  /// 列表预览图：优先 Photos（`|` 分隔），不足 9 张时从正文 markdown 图片补齐。
+  List<String> _extractPreviewImages() {
+    final imgs = <String>[];
+    for (final part in widget.post.photos.split('|')) {
+      final url = part.trim();
+      if (url.isNotEmpty && !imgs.contains(url)) imgs.add(url);
+      if (imgs.length >= 9) break;
+    }
+    final content = widget.post.content;
+    if (imgs.length < 9 && content.isNotEmpty) {
+      for (final m in _mdImageRe.allMatches(content)) {
+        final url = (m.group(1) ?? '').trim().replaceAll(RegExp(r'\s+'), '');
+        if (url.isNotEmpty && !imgs.contains(url)) imgs.add(url);
+        if (imgs.length >= 9) break;
+      }
+    }
+    return imgs;
+  }
+
+  Widget _buildImageGrid(List<String> images) {
+    if (widget.isDense || images.isEmpty) return const SizedBox.shrink();
+    final n = images.length;
+    final cols = n == 1
+        ? 1
+        : (n == 2 || n == 3)
+            ? n
+            : (n == 4 ? 2 : 3);
+    final maxWidthFactor = n == 1 ? 0.6 : (n == 4 ? 0.7 : 1.0);
+    const gap = 4.0;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final gridWidth = constraints.maxWidth * maxWidthFactor;
+          final itemSize = (gridWidth - gap * (cols - 1)) / cols;
+          final itemHeight = n == 1 ? itemSize * 3 / 4 : itemSize;
+          return Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: [
+              for (var i = 0; i < n; i++)
+                GestureDetector(
+                  onTap: () => ImageViewer.showMultiple(
+                    context,
+                    images,
+                    initialIndex: i,
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: CachedImage(
+                      imageUrl: images[i],
+                      width: itemSize,
+                      height: itemHeight,
+                      fit: BoxFit.cover,
+                      category: CacheCategory.post,
+                      errorWidget: Container(
+                        width: itemSize,
+                        height: itemHeight,
+                        color: context.backgroundColor,
+                        alignment: Alignment.center,
+                        child: Icon(
+                          Icons.broken_image_outlined,
+                          color: context.textTertiaryColor,
+                          size: 24,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
