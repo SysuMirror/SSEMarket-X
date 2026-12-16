@@ -403,9 +403,9 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
           height: 32,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: isActive ? AppColors.primary : context.dividerColor,
+            color: isActive ? context.accentColor : context.dividerColor,
             border: isCurrent
-                ? Border.all(color: AppColors.primary, width: 2)
+                ? Border.all(color: context.accentColor, width: 2)
                 : null,
           ),
           alignment: Alignment.center,
@@ -422,7 +422,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
           label,
           style: TextStyle(
             fontSize: 12,
-            color: isActive ? AppColors.primary : context.textSecondaryColor,
+            color: isActive ? context.accentColor : context.textSecondaryColor,
             fontWeight: isActive ? FontWeight.w500 : FontWeight.normal,
           ),
         ),
@@ -435,7 +435,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
     return Container(
       width: 40,
       height: 2,
-      color: isActive ? AppColors.primary : context.dividerColor,
+      color: isActive ? context.accentColor : context.dividerColor,
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
     );
   }
@@ -458,8 +458,8 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
             onPressed:
                 _emailController.text.trim().isNotEmpty ? _sendCode : null,
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              disabledBackgroundColor: AppColors.primary.withOpacity(0.4),
+              backgroundColor: context.accentColor,
+              disabledBackgroundColor: context.accentColor.withOpacity(0.4),
               disabledForegroundColor: Colors.white.withOpacity(0.6),
               foregroundColor: Colors.white,
               elevation: 0,
@@ -537,7 +537,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                 child: OutlinedButton(
                   onPressed: _goBack,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.primary,
+                    foregroundColor: context.accentColor,
                     side: const BorderSide(color: AppColors.primary),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -558,8 +558,8 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                   onPressed:
                       _valiCodeController.text.isNotEmpty ? _verifyCode : null,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    disabledBackgroundColor: AppColors.primary.withOpacity(0.4),
+                    backgroundColor: context.accentColor,
+                    disabledBackgroundColor: context.accentColor.withOpacity(0.4),
                     disabledForegroundColor: Colors.white.withOpacity(0.6),
                     foregroundColor: Colors.white,
                     elevation: 0,
@@ -623,7 +623,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                 child: OutlinedButton(
                   onPressed: _goBack,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.primary,
+                    foregroundColor: context.accentColor,
                     side: const BorderSide(color: AppColors.primary),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -646,8 +646,8 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                       ? _resetPassword
                       : null,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    disabledBackgroundColor: AppColors.primary.withOpacity(0.4),
+                    backgroundColor: context.accentColor,
+                    disabledBackgroundColor: context.accentColor.withOpacity(0.4),
                     disabledForegroundColor: Colors.white.withOpacity(0.6),
                     foregroundColor: Colors.white,
                     elevation: 0,

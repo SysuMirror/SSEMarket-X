@@ -22,6 +22,7 @@ import 'package:sse_market_x/core/models/app_release_model.dart';
 import 'package:sse_market_x/core/models/badge_model.dart';
 import 'package:sse_market_x/core/models/lottery_model.dart';
 import 'package:sse_market_x/core/skins/skin_models.dart';
+import 'package:sse_market_x/core/theme/theme_spec.dart';
 
 import 'password_encoding.dart';
 
@@ -1527,12 +1528,13 @@ class ApiService {
     }
   }
 
-  /// 新建自定义皮肤（POST /auth/skins/create，默认私密）。
+  /// 新建自定义皮肤/主题（POST /auth/skins/create，默认私密）。
   Future<({bool ok, String msg, UserSkin? skin})> createUserSkin({
     required String name,
     required String description,
     required String desktopUrl,
     required String mobileUrl,
+    ThemeSpec spec = ThemeSpec.defaults,
   }) {
     return _skinAction(
       '/auth/skins/create',
@@ -1541,9 +1543,78 @@ class ApiService {
         'description': description,
         'desktopUrl': desktopUrl,
         'mobileUrl': mobileUrl,
+        'spec': spec.toJson(),
       },
-      '创建皮肤失败',
+      '创建主题失败',
     );
+  }
+
+  /// 作者更新自己的主题（POST /auth/skins/update）：名称、描述、背景双图与样式配置。
+  Future<({bool ok, String msg, UserSkin? skin})> updateUserSkin({
+    required int skinID,
+    required String name,
+    required String description,
+    required String desktopUrl,
+    required String mobileUrl,
+    ThemeSpec spec = ThemeSpec.defaults,
+  }) {
+    return _skinAction(
+      '/auth/skins/update',
+      <String, dynamic>{
+        'skinID': skinID,
+        'name': name,
+        'description': description,
+        'desktopUrl': desktopUrl,
+        'mobileUrl': mobileUrl,
+        'spec': spec.toJson(),
+      },
+      '更新主题失败',
+    );
+  }
+
+  /// 主题仓库（GET /auth/skins/repository）：公开主题列表，支持排序/风格筛选/搜索/分页。
+  Future<({List<UserSkin> skins, bool hasMore})> fetchThemeRepository({
+    String sort = 'latest',
+    HomeStyle? style,
+    String keyword = '',
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    const empty = (skins: <UserSkin>[], hasMore: false);
+    if (token.isEmpty) return empty;
+    try {
+      final query = <String, String>{
+        'sort': sort,
+        'limit': '$limit',
+        'offset': '$offset',
+        if (style != null) 'style': style.wire,
+        if (keyword.trim().isNotEmpty) 'q': keyword.trim(),
+      };
+      final uri =
+          Uri.parse('$_baseUrl/auth/skins/repository').replace(queryParameters: query);
+      final response = await _client.get(
+        uri,
+        headers: <String, String>{
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+      );
+      if (response.statusCode != 200) return empty;
+      final dynamic json = jsonDecode(response.body);
+      if (json is! Map || json['code'] != 200) return empty;
+      final data = json['data'];
+      final skins = <UserSkin>[];
+      if (data is Map && data['skins'] is List) {
+        for (final item in data['skins'] as List) {
+          final skin = UserSkin.tryParse(item);
+          if (skin != null) skins.add(skin);
+        }
+      }
+      return (skins: skins, hasMore: data is Map && data['hasMore'] == true);
+    } catch (e) {
+      print('读取主题仓库失败: $e');
+      return empty;
+    }
   }
 
   /// 作者切换公开/私密（POST /auth/skins/visibility）。

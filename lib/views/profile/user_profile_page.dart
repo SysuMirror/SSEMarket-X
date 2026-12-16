@@ -227,7 +227,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                 width: 28,
                 height: 28,
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.1),
+                  color: context.accentColor.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(9),
                 ),
                 child: const Icon(
@@ -777,7 +777,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                               style: const TextStyle(fontSize: 13),
                             ),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary,
+                              backgroundColor: context.accentColor,
                               foregroundColor: Colors.white,
                               elevation: 0,
                               shape: RoundedRectangleBorder(
@@ -817,7 +817,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                         min: 0,
                         max: 100,
                         divisions: 100,
-                        activeColor: AppColors.primary,
+                        activeColor: context.accentColor,
                         onChanged: saving
                             ? null
                             : (v) => setSheetState(
@@ -871,7 +871,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                                       }
                                     },
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primary,
+                                backgroundColor: context.accentColor,
                                 foregroundColor: Colors.white,
                                 elevation: 0,
                                 shape: RoundedRectangleBorder(
@@ -978,7 +978,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withOpacity(0.1),
+                      color: context.accentColor.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: const Row(
@@ -1273,7 +1273,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                                   }
                                 },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
+                            backgroundColor: context.accentColor,
                             foregroundColor: Colors.white,
                             elevation: 0,
                             shape: RoundedRectangleBorder(
@@ -1600,7 +1600,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
       color: Colors.transparent,
       child: Ink(
         decoration: BoxDecoration(
-          color: AppColors.primary,
+          color: context.accentColor,
           borderRadius: BorderRadius.circular(999),
         ),
         child: InkWell(

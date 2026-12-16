@@ -354,7 +354,7 @@ class _TeacherPageState extends State<TeacherPage>
       child: RefreshIndicator(
         edgeOffset: 0,
         onRefresh: () => _fetchPosts(refresh: true),
-        color: AppColors.primary,
+        color: context.accentColor,
         backgroundColor: context.surfaceColor,
         child: ListView.builder(
           padding:

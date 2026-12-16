@@ -113,7 +113,7 @@ class RatingDistribution extends StatelessWidget {
                               Icons.star,
                               size: 24,
                               color: starNum <= userRating
-                                  ? AppColors.primary
+                                  ? context.accentColor
                                   : context.dividerColor,
                             ),
                           ),
@@ -126,7 +126,7 @@ class RatingDistribution extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 11,
                         color: userRating > 0
-                            ? AppColors.primary
+                            ? context.accentColor
                             : context.textTertiaryColor,
                       ),
                     ),

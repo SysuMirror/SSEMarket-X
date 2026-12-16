@@ -304,7 +304,7 @@ class _ShopPageState extends State<ShopPage> {
               style: TextStyle(
                 fontSize: 15,
                 color:
-                    isSelected ? AppColors.primary : context.textSecondaryColor,
+                    isSelected ? context.accentColor : context.textSecondaryColor,
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
               ),
             ),
@@ -314,7 +314,7 @@ class _ShopPageState extends State<ShopPage> {
             height: 3,
             width: isSelected ? 20 : 0,
             decoration: BoxDecoration(
-              color: AppColors.primary,
+              color: context.accentColor,
               borderRadius: BorderRadius.circular(1.5),
             ),
             margin: const EdgeInsets.only(bottom: 1),
@@ -356,7 +356,7 @@ class _ShopPageState extends State<ShopPage> {
     return RefreshIndicator(
       edgeOffset: topPadding, // Ensure RefreshIndicator appears below header
       onRefresh: _onRefresh,
-      color: AppColors.primary,
+      color: context.accentColor,
       child: GridView.builder(
         padding: EdgeInsets.only(
           left: 16,

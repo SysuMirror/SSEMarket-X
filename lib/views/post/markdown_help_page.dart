@@ -198,7 +198,7 @@ class _MarkdownHelpPageState extends State<MarkdownHelpPage> {
                 code: TextStyle(
                   fontSize: 12,
                   backgroundColor: context.backgroundColor,
-                  color: AppColors.primary,
+                  color: context.accentColor,
                 ),
               ),
             ),

@@ -119,7 +119,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   style: TextStyle(color: context.textSecondaryColor),
                 ),
                 trailing: current.mode == opt.mode
-                    ? Icon(Icons.check, color: AppColors.primary)
+                    ? Icon(Icons.check, color: context.accentColor)
                     : null,
                 onTap: () => Navigator.of(sheetContext).pop(opt.mode),
               ),
@@ -805,7 +805,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 min: 30,
                 max: 100,
                 divisions: 70,
-                activeColor: AppColors.primary,
+                activeColor: context.accentColor,
                 onChanged: (v) =>
                     setState(() => _postCardOpacityDraft = v),
                 onChangeEnd: (v) async {

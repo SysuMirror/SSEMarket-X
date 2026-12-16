@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:sse_market_x/core/skins/skin_models.dart';
 import 'package:sse_market_x/core/services/storage_service.dart';
+import 'package:sse_market_x/core/theme/theme_spec.dart';
 
 /// 全站皮肤状态（对齐 web `useSkin.ts`）。
 ///
@@ -75,6 +76,42 @@ class SkinService extends ChangeNotifier {
       _prefs.customSkinId > 0 ? _customSkin : null;
 
   bool get customSkinActive => activeCustomSkin != null;
+
+  /// 当前首页信息流风格。
+  HomeStyle get homeStyle => _prefs.homeStyle;
+
+  /// 当前生效的主题配置：应用了自定义主题就取它的配置，否则用默认配置。
+  ThemeSpec get activeThemeSpec =>
+      activeCustomSkin?.spec ?? ThemeSpec.defaults;
+
+  /// 切换首页信息流风格（本地立即生效并同步服务端）。
+  Future<({bool ok, String msg})> setHomeStyle(HomeStyle style) {
+    if (_prefs.homeStyle == style) return Future.value((ok: true, msg: ''));
+    return updatePrefs(_prefs.copyWith(homeStyle: style));
+  }
+
+  /// 应用一套主题：选中它作为当前主题，并采用它推荐的首页风格。
+  Future<({bool ok, String msg})> applyTheme(UserSkin skin) async {
+    final next = _prefs.copyWith(
+      customSkinId: skin.skinID,
+      backgroundEnabled: true,
+      homeStyle: skin.spec.style,
+    );
+    final previous = _customSkin;
+    _customSkin = skin.toActive();
+    final res = await updatePrefs(next);
+    if (!res.ok) {
+      _customSkin = previous;
+      notifyListeners();
+    }
+    return res;
+  }
+
+  /// 取消当前自定义主题，回到默认外观。
+  Future<({bool ok, String msg})> clearTheme() {
+    if (_prefs.customSkinId <= 0) return Future.value((ok: true, msg: ''));
+    return updatePrefs(_prefs.copyWith(customSkinId: 0));
+  }
 
   /// 帖子卡片不透明度（0-1，仅在全站背景开启时生效）。
   double get postCardOpacity =>
@@ -182,7 +219,11 @@ class SkinService extends ChangeNotifier {
           }
           final rawSettings = data['settings'];
           if (rawSettings != null) {
-            _prefs = ThemeSettings.fromDynamic(rawSettings);
+            final parsed = ThemeSettings.fromDynamic(rawSettings);
+            // 旧版服务端不下发 homeStyle 时保留本地选择。
+            _prefs = rawSettings is Map && rawSettings['homeStyle'] != null
+                ? parsed
+                : parsed.copyWith(homeStyle: _prefs.homeStyle);
             await _persistPrefs();
           }
           final rawCustomSkin = data['customSkin'];
@@ -262,8 +303,11 @@ class SkinService extends ChangeNotifier {
       }
       final data = json is Map ? json['data'] : null;
       final settings = data is Map ? data['settings'] : null;
-      if (settings != null) {
-        _prefs = ThemeSettings.fromDynamic(settings);
+      if (settings is Map) {
+        final parsed = ThemeSettings.fromDynamic(settings);
+        _prefs = settings['homeStyle'] != null
+            ? parsed
+            : parsed.copyWith(homeStyle: previous.homeStyle);
         await _persistPrefs();
       }
       notifyListeners();

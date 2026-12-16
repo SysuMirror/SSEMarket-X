@@ -26,7 +26,11 @@ class SkinBackground extends StatelessWidget {
         final wide = MediaQuery.sizeOf(context).width >= 600;
         final asset = skin.backgroundAsset(wide: wide);
         final networkUrl = skin.networkBackgroundUrl(wide: wide);
-        final baseColor = dark ? const Color(0xFF0F172A) : AppColors.background;
+        // 底层底色跟随当前主题的页面背景色（主题配色或默认色）。
+        final baseColor = Theme.of(context).extension<AppThemeExtension>()?.spec
+                .paletteFor(dark ? Brightness.dark : Brightness.light)
+                .background ??
+            (dark ? const Color(0xFF0F172A) : AppColors.background);
         final hasImage = asset != null || networkUrl != null;
 
         return SkinScope(

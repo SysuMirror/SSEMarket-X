@@ -127,10 +127,10 @@ class RatingCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: AppColors.primary.withOpacity(0.1),
+        color: context.accentColor.withOpacity(0.1),
         borderRadius: BorderRadius.circular(6),
         border: Border.all(
-          color: AppColors.primary.withOpacity(0.3),
+          color: context.accentColor.withOpacity(0.3),
           width: 1,
         ),
       ),

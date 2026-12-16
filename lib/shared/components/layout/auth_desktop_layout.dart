@@ -83,7 +83,7 @@ class _AuthDesktopLayoutState extends State<AuthDesktopLayout>
                     height: 160,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: AppColors.primary.withOpacity(0.05),
+                      color: context.accentColor.withOpacity(0.05),
                     ),
                   ),
                 ),
@@ -103,7 +103,7 @@ class _AuthDesktopLayoutState extends State<AuthDesktopLayout>
                     height: 200,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: AppColors.primary.withOpacity(0.04),
+                      color: context.accentColor.withOpacity(0.04),
                     ),
                   ),
                 ),
@@ -123,7 +123,7 @@ class _AuthDesktopLayoutState extends State<AuthDesktopLayout>
                     height: 220,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: AppColors.primary.withOpacity(0.04),
+                      color: context.accentColor.withOpacity(0.04),
                     ),
                   ),
                 ),
@@ -143,7 +143,7 @@ class _AuthDesktopLayoutState extends State<AuthDesktopLayout>
                     height: 140,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: AppColors.primary.withOpacity(0.06),
+                      color: context.accentColor.withOpacity(0.06),
                     ),
                   ),
                 ),
@@ -173,7 +173,7 @@ class _AuthDesktopLayoutState extends State<AuthDesktopLayout>
                             style: TextStyle(
                               fontSize: titleSize,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.primary,
+                              color: context.accentColor,
                             ),
                           ),
                           const SizedBox(height: 8),

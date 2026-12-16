@@ -309,7 +309,7 @@ class _SkinLibraryPageState extends State<SkinLibraryPage> {
               fontSize: 12,
               color: url.isEmpty
                   ? context.textSecondaryColor
-                  : AppColors.primary,
+                  : context.accentColor,
             ),
           ),
         ),
@@ -612,7 +612,7 @@ class _SkinLibraryPageState extends State<SkinLibraryPage> {
                   icon: const Icon(Icons.add, size: 16),
                   label: const Text('创建皮肤', style: TextStyle(fontSize: 13)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
+                    backgroundColor: context.accentColor,
                     foregroundColor: Colors.white,
                     elevation: 0,
                   ),
@@ -675,7 +675,7 @@ class _SkinLibraryPageState extends State<SkinLibraryPage> {
         color: context.surfaceColor,
         borderRadius: BorderRadius.circular(12),
         border: isActive
-            ? Border.all(color: AppColors.primary, width: 1.5)
+            ? Border.all(color: context.accentColor, width: 1.5)
             : Border.all(color: context.dividerColor.withOpacity(0.4)),
       ),
       clipBehavior: Clip.antiAlias,
@@ -714,12 +714,12 @@ class _SkinLibraryPageState extends State<SkinLibraryPage> {
                       ),
                     ),
                     if (skin.isPublic)
-                      _pill('公开', AppColors.primary)
+                      _pill('公开', context.accentColor)
                     else
                       _pill('私密', context.textSecondaryColor),
                     if (isActive) ...[
                       const SizedBox(width: 6),
-                      _pill('使用中', AppColors.primary),
+                      _pill('使用中', context.accentColor),
                     ],
                   ],
                 ),
@@ -752,7 +752,7 @@ class _SkinLibraryPageState extends State<SkinLibraryPage> {
                     child: ElevatedButton(
                       onPressed: (busy || skin.inLibrary) ? null : onAdd,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
+                        backgroundColor: context.accentColor,
                         foregroundColor: Colors.white,
                         elevation: 0,
                       ),
@@ -831,14 +831,14 @@ class _SkinLibraryPageState extends State<SkinLibraryPage> {
   }) {
     final color = danger
         ? AppColors.error
-        : (primary ? AppColors.primary : context.textSecondaryColor);
+        : (primary ? context.accentColor : context.textSecondaryColor);
     return SizedBox(
       height: 32,
       child: primary
           ? ElevatedButton(
               onPressed: onTap,
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
+                backgroundColor: context.accentColor,
                 foregroundColor: Colors.white,
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(horizontal: 14),

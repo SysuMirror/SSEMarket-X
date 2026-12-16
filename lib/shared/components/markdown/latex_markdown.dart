@@ -48,13 +48,13 @@ MarkdownStyleSheet getAdaptiveMarkdownStyleSheet(BuildContext context) {
     blockquote: TextStyle(
         fontSize: 16, color: textSecondaryColor, fontStyle: FontStyle.italic),
     img: const TextStyle(),
-    checkbox: TextStyle(color: AppColors.primary),
+    checkbox: TextStyle(color: context.accentColor),
     listBullet: TextStyle(fontSize: 16, color: textPrimaryColor),
     tableHead: TextStyle(fontWeight: FontWeight.bold, color: textPrimaryColor),
     tableBody: TextStyle(color: textPrimaryColor),
     code: TextStyle(
       fontSize: 14,
-      color: AppColors.primary,
+      color: context.accentColor,
       backgroundColor: backgroundColor,
       fontFamily: 'monospace',
     ),
@@ -553,7 +553,7 @@ class _CachedMarkdownImageState extends State<_CachedMarkdownImage>
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w500,
-              color: isCancel ? context.textSecondaryColor : AppColors.primary,
+              color: isCancel ? context.textSecondaryColor : context.accentColor,
             ),
           ),
         ),
@@ -972,7 +972,7 @@ class _LatexMarkdownState extends State<LatexMarkdown> {
       CodeConfig(
           style: TextStyle(
         fontSize: fontSize - 2,
-        color: AppColors.primary,
+        color: context.accentColor,
         backgroundColor: backgroundColor,
       )),
       PreConfig(
@@ -982,7 +982,7 @@ class _LatexMarkdownState extends State<LatexMarkdown> {
         ),
       ),
       BlockquoteConfig(
-        sideColor: AppColors.primary,
+        sideColor: context.accentColor,
         textColor: textSecondaryColor,
       ),
       LinkConfig(
@@ -1203,7 +1203,7 @@ class _PostLinkInlineState extends State<_PostLinkInline> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: AppColors.primary.withOpacity(0.1),
+          color: context.accentColor.withOpacity(0.1),
           borderRadius: BorderRadius.circular(4),
         ),
         child: Row(

@@ -179,7 +179,7 @@ class _ShareModalState extends State<ShareModal> {
           child: ElevatedButton(
             onPressed: _copyToClipboard,
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
+              backgroundColor: context.accentColor,
               foregroundColor: Colors.white,
               elevation: 0,
               shape: RoundedRectangleBorder(
@@ -249,13 +249,13 @@ class _ShareModalState extends State<ShareModal> {
           child: ElevatedButton(
             onPressed: _isGeneratingImage ? null : _saveShareImage,
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
+              backgroundColor: context.accentColor,
               foregroundColor: Colors.white,
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
               ),
-              disabledBackgroundColor: AppColors.primary.withOpacity(0.5),
+              disabledBackgroundColor: context.accentColor.withOpacity(0.5),
             ),
             child: _isGeneratingImage
                 ? const SizedBox(

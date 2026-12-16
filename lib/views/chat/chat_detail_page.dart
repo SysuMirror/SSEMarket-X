@@ -332,7 +332,7 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
                       decoration: BoxDecoration(
                         color: _messageController.text.trim().isEmpty
                             ? context.textSecondaryColor.withAlpha(100)
-                            : AppColors.primary,
+                            : context.accentColor,
                         borderRadius: BorderRadius.circular(17),
                       ),
                       child: IconButton(
@@ -463,7 +463,7 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 decoration: BoxDecoration(
-                  color: isMe ? AppColors.primary : context.backgroundColor,
+                  color: isMe ? context.accentColor : context.backgroundColor,
                   borderRadius: BorderRadius.circular(16).copyWith(
                     topLeft: isMe
                         ? const Radius.circular(16)

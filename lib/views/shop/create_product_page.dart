@@ -201,7 +201,7 @@ class _CreateProductPageState extends State<CreateProductPage> {
                   fontWeight: FontWeight.w600,
                   color: _isSubmitting
                       ? context.textTertiaryColor
-                      : AppColors.primary,
+                      : context.accentColor,
                 ),
               ),
             ),

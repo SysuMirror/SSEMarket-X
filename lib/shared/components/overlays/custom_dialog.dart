@@ -104,7 +104,7 @@ class CustomDialog extends StatelessWidget {
                         text: confirmText!,
                         onPressed:
                             onConfirm ?? () => Navigator.of(context).pop(true),
-                        color: confirmColor ?? AppColors.primary,
+                        color: confirmColor ?? context.accentColor,
                       ),
                     ),
                 ],

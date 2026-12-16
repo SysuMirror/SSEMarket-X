@@ -66,7 +66,7 @@ class MusicMiniBar extends StatelessWidget {
                           playing
                               ? Icons.pause_circle_filled_rounded
                               : Icons.play_circle_fill_rounded,
-                          color: AppColors.primary,
+                          color: context.accentColor,
                           size: 28,
                         ),
                         onPressed: player.toggle,

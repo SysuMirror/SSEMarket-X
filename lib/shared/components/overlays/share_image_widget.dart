@@ -79,12 +79,12 @@ class ShareImageWidget extends StatelessWidget {
                     width: 64,
                     height: 64,
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withOpacity(0.1),
+                      color: context.accentColor.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(16), // 圆角
                     ),
                     child: Icon(
                       Icons.apps,
-                      color: AppColors.primary,
+                      color: context.accentColor,
                       size: 32,
                     ),
                   );
@@ -215,7 +215,7 @@ class ShareImageWidget extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.08),
+                  color: context.accentColor.withOpacity(0.08),
                   borderRadius: BorderRadius.circular(100),
                 ),
                 child: Text(
@@ -223,7 +223,7 @@ class ShareImageWidget extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.primary,
+                    color: context.accentColor,
                   ),
                 ),
               ),

@@ -216,11 +216,11 @@ class _PostDetailPageState extends State<PostDetailPage>
                     _isSaved ? Icons.bookmark : Icons.bookmark_border,
                     size: 22,
                     color: _isSaved
-                        ? AppColors.primary
+                        ? context.accentColor
                         : context.textSecondaryColor,
                   ),
                   text: _isSaved ? '已收藏' : '收藏',
-                  textColor: _isSaved ? AppColors.primary : null,
+                  textColor: _isSaved ? context.accentColor : null,
                   onTap: _isLoading ? null : _onSavePost,
                 ),
                 const SizedBox(width: 0),
@@ -875,7 +875,7 @@ class _PostDetailPageState extends State<PostDetailPage>
                             ? Icons.watch_later
                             : Icons.watch_later_outlined,
                         color: _isInWatchLater
-                            ? AppColors.primary
+                            ? context.accentColor
                             : context.textPrimaryColor,
                       ),
                       onPressed: _onAddToWatchLater,
@@ -911,7 +911,7 @@ class _PostDetailPageState extends State<PostDetailPage>
                 : RefreshIndicator(
                     onRefresh: _loadPostDetail,
                     edgeOffset: topPadding,
-                    color: AppColors.primary,
+                    color: context.accentColor,
                     backgroundColor: context.surfaceColor,
                     child: SingleChildScrollView(
                       controller: _scrollController,
@@ -1253,7 +1253,7 @@ class _PostDetailPageState extends State<PostDetailPage>
               padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
               decoration: BoxDecoration(
                 color: p.participated
-                    ? AppColors.primary.withOpacity(0.06)
+                    ? context.accentColor.withOpacity(0.06)
                     : null,
                 border: Border(
                   top: BorderSide(color: context.dividerColor.withOpacity(0.3)),
@@ -1327,7 +1327,7 @@ class _PostDetailPageState extends State<PostDetailPage>
                     ? null
                     : _participateLottery,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: context.accentColor,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
@@ -1394,8 +1394,8 @@ class _PostDetailPageState extends State<PostDetailPage>
     if (_post.title.isEmpty) return const SizedBox.shrink();
 
     final badges = <Widget>[
-      if (_post.isPinned) _buildStatePill(Icons.push_pin, '已置顶', AppColors.primary),
-      if (_post.isPrivate) _buildStatePill(Icons.lock_outline, '仅自己可见', AppColors.primary),
+      if (_post.isPinned) _buildStatePill(Icons.push_pin, '已置顶', context.accentColor),
+      if (_post.isPrivate) _buildStatePill(Icons.lock_outline, '仅自己可见', context.accentColor),
     ];
     final title = Text(
       _post.title,

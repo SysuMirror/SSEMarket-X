@@ -203,7 +203,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 fontSize: 16,
                 color: _isSubmitting
                     ? context.textSecondaryColor
-                    : AppColors.primary,
+                    : context.accentColor,
               ),
             ),
           ),
@@ -281,7 +281,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                             child: Container(
                               padding: const EdgeInsets.all(4),
                               decoration: BoxDecoration(
-                                color: AppColors.primary,
+                                color: context.accentColor,
                                 shape: BoxShape.circle,
                                 border: Border.all(
                                     color: context.surfaceColor, width: 2),
