@@ -1,10 +1,10 @@
+import 'dart:ui' show FontFeature;
+
 import 'package:flutter/material.dart';
 import 'package:sse_market_x/core/api/api_service.dart';
-import 'package:sse_market_x/core/models/coin_model.dart';
 import 'package:sse_market_x/core/models/post_model.dart';
 import 'package:sse_market_x/core/services/media_cache_service.dart';
 import 'package:sse_market_x/core/services/storage_service.dart';
-import 'package:sse_market_x/shared/components/coin/coin_throw_dialog.dart';
 import 'package:sse_market_x/shared/components/media/cached_image.dart';
 import 'package:sse_market_x/shared/components/media/default_avatar.dart';
 import 'package:sse_market_x/shared/components/media/image_viewer.dart';
@@ -13,15 +13,12 @@ import 'package:sse_market_x/shared/components/utils/snackbar_helper.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
 import 'package:sse_market_x/views/home/redbook/redbook_utils.dart';
 
-/// 小红书瀑布流帖子卡片，逐项对齐 Web `RedbookHomeView.vue` 的卡片样式与交互：
+/// 小红书瀑布流帖子卡片，布局对标小红书发现页：
 /// 封面（图片/渐变文字封面 + 多图计数 + 置顶标 + 自己帖子的管理菜单）、
-/// 标题、摘要、作者与等级徽章、底部浏览/点赞/投币/收藏。
+/// 标题、底部作者信息行（头像 + 昵称 + 右侧点赞）。
 class RedbookPostCard extends StatefulWidget {
   final PostModel post;
   final ApiService apiService;
-
-  /// 宽屏（>520px）展示浏览量。
-  final bool showViews;
 
   /// 封面短句：优先 AI 概括，否则使用本地短句。
   final String coverPhrase;
@@ -40,7 +37,6 @@ class RedbookPostCard extends StatefulWidget {
     required this.post,
     required this.apiService,
     required this.coverPhrase,
-    this.showViews = true,
     this.onTap,
     this.onAvatarTap,
     this.onPinChange,
@@ -57,9 +53,6 @@ class _RedbookPostCardState extends State<RedbookPostCard> {
 
   late bool _liked;
   late int _likeCount;
-  late bool _saved;
-  late int _myCoins;
-  late int _coinCount;
   late bool _private;
   late bool _pinned;
 
@@ -73,9 +66,6 @@ class _RedbookPostCardState extends State<RedbookPostCard> {
     final p = widget.post;
     _liked = p.isLiked;
     _likeCount = p.likeCount;
-    _saved = p.isSaved;
-    _myCoins = p.myCoins;
-    _coinCount = p.coinCount;
     _private = p.isPrivate;
     _pinned = p.isPinned;
   }
@@ -125,58 +115,6 @@ class _RedbookPostCardState extends State<RedbookPostCard> {
         SnackBarHelper.show(context, '操作失败');
       }
     }
-  }
-
-  Future<void> _toggleSave() async {
-    if (!StorageService().isLoggedIn) {
-      SnackBarHelper.show(context, '登录后才能收藏');
-      return;
-    }
-    final wasSaved = _saved;
-    setState(() => _saved = !_saved);
-    try {
-      final ok = await widget.apiService.savePost(widget.post.id, _phone);
-      if (!ok && mounted) {
-        setState(() => _saved = wasSaved);
-        SnackBarHelper.show(context, '操作失败');
-        return;
-      }
-      if (ok && mounted) {
-        SnackBarHelper.show(context, _saved ? '已收藏' : '已取消收藏');
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() => _saved = wasSaved);
-        SnackBarHelper.show(context, '操作失败');
-      }
-    }
-  }
-
-  Future<void> _openCoinDialog() async {
-    if (_isSelf) return;
-    if (!StorageService().isLoggedIn) {
-      SnackBarHelper.show(context, '登录后才能投币');
-      return;
-    }
-    await showDialog<void>(
-      context: context,
-      builder: (_) => CoinThrowDialog(
-        apiService: widget.apiService,
-        targetType: 'post',
-        targetID: widget.post.id,
-        myCoins: _myCoins,
-        coinCount: _coinCount,
-        onChanged: (CoinThrowResult result, {required bool cancelled}) {
-          if (!mounted) return;
-          setState(() {
-            _myCoins = result.total;
-            _coinCount = (_coinCount + (cancelled ? -result.coins : result.coins))
-                .clamp(0, 1 << 30)
-                .toInt();
-          });
-        },
-      ),
-    );
   }
 
   Future<void> _openManageMenu() async {
@@ -298,55 +236,20 @@ class _RedbookPostCardState extends State<RedbookPostCard> {
     }
   }
 
-  Color _strongBorder(BuildContext context) => context.isDark
-      ? Colors.white.withOpacity(0.16)
-      : const Color(0x240F172A);
-
   Color _avatarBg(BuildContext context) =>
       context.isDark ? const Color(0xFF232833) : const Color(0xFFEEF0F4);
-
-  Color _toneBg(BuildContext context, RedbookLevelTone tone) {
-    final dark = context.isDark;
-    switch (tone) {
-      case RedbookLevelTone.low:
-        return dark ? const Color(0xFF232833) : const Color(0xFFEEF0F4);
-      case RedbookLevelTone.mid:
-        return dark ? const Color(0x296EA0FF) : const Color(0xFFE8EFFD);
-      case RedbookLevelTone.high:
-        return dark ? const Color(0x24FBBF24) : const Color(0xFFFDF1D8);
-      case RedbookLevelTone.top:
-        return dark ? const Color(0x29FF6B86) : const Color(0x1AE11D48);
-    }
-  }
-
-  Color _toneFg(BuildContext context, RedbookLevelTone tone) {
-    final dark = context.isDark;
-    switch (tone) {
-      case RedbookLevelTone.low:
-        return dark ? const Color(0xFF949DB0) : const Color(0xFF5B6374);
-      case RedbookLevelTone.mid:
-        return dark ? const Color(0xFF8FB6FF) : const Color(0xFF1D4ED8);
-      case RedbookLevelTone.high:
-        return dark ? const Color(0xFFFBBF24) : const Color(0xFF925400);
-      case RedbookLevelTone.top:
-        return dark ? const Color(0xFFFF7A93) : const Color(0xFFD01A43);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.sizeOf(context).width;
     final compact = screenWidth <= 680;
-    final hideExcerpt = screenWidth <= 380;
-    final radius = compact ? 12.0 : 14.0;
+    final radius = compact ? 10.0 : 12.0;
     final meta = redbookCoverMeta(widget.post);
-    final muted = context.textSecondaryColor;
 
     return Container(
       decoration: BoxDecoration(
         color: context.surfaceColor,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: _strongBorder(context), width: 1),
       ),
       clipBehavior: Clip.antiAlias,
       child: Material(
@@ -361,9 +264,9 @@ class _RedbookPostCardState extends State<RedbookPostCard> {
               Padding(
                 padding: EdgeInsets.fromLTRB(
                   compact ? 9 : 12,
-                  10,
+                  9,
                   compact ? 9 : 12,
-                  8,
+                  compact ? 10 : 12,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -374,42 +277,17 @@ class _RedbookPostCardState extends State<RedbookPostCard> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: compact ? 13 : 14,
-                          fontWeight: FontWeight.w600,
-                          height: 1.5,
+                          fontFamily: kRedbookFontFamily,
+                          fontSize: compact ? 15 : 15.5,
+                          fontWeight: FontWeight.w500,
+                          height: 1.35,
+                          letterSpacing: 0,
                           color: context.textPrimaryColor,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                    ],
-                    if (!hideExcerpt) ...[
-                      Text(
-                        meta.excerpt.isNotEmpty ? meta.excerpt : '点击查看这条讨论。',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          height: 1.5,
-                          color: muted,
                         ),
                       ),
                       const SizedBox(height: 8),
                     ],
-                    _buildAuthorRow(context, meta),
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.only(top: 6),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          top: BorderSide(
-                            color: context.dividerColor.withOpacity(0.8),
-                            width: 1,
-                          ),
-                        ),
-                      ),
-                      constraints: const BoxConstraints(minHeight: 24),
-                      child: _buildMetaRow(context, compact: compact),
-                    ),
+                    _buildFooter(context),
                   ],
                 ),
               ),
@@ -527,6 +405,7 @@ class _RedbookPostCardState extends State<RedbookPostCard> {
           Text(
             label,
             style: const TextStyle(
+              fontFamily: kRedbookFontFamily,
               fontSize: 9,
               fontWeight: FontWeight.w700,
               color: _ink,
@@ -553,6 +432,7 @@ class _RedbookPostCardState extends State<RedbookPostCard> {
           Text(
             '$count',
             style: const TextStyle(
+              fontFamily: kRedbookFontFamily,
               fontSize: 9,
               fontWeight: FontWeight.w700,
               color: Colors.white,
@@ -564,20 +444,19 @@ class _RedbookPostCardState extends State<RedbookPostCard> {
     );
   }
 
-  Widget _buildAuthorRow(BuildContext context, RedbookCoverMeta meta) {
+  Widget _buildFooter(BuildContext context) {
     final p = widget.post;
     final rawName = p.authorName.trim();
     final isAnon = p.isAnonymous;
     final authorName = isAnon
         ? '匿名同学'
         : (rawName.isEmpty ? '匿名用户' : rawName);
-    final level = redbookAuthorLevel(p);
-    final tone = redbookLevelTone(p.userScore);
     final muted = context.textSecondaryColor;
+    final likeColor = _liked ? _danger : muted;
 
     final avatar = Container(
-      width: 22,
-      height: 22,
+      width: 18,
+      height: 18,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: _avatarBg(context),
@@ -587,151 +466,80 @@ class _RedbookPostCardState extends State<RedbookPostCard> {
           ? DefaultAvatar(
               userId: isAnon ? 0 : p.authorId,
               seed: p.authorPhone.isNotEmpty ? p.authorPhone : p.authorName,
-              width: 22,
-              height: 22,
+              width: 18,
+              height: 18,
             )
           : CachedImage(
               imageUrl: p.authorAvatar,
-              width: 22,
-              height: 22,
+              width: 18,
+              height: 18,
               fit: BoxFit.cover,
               category: CacheCategory.avatar,
               errorWidget: DefaultAvatar(
                 userId: p.authorId,
                 seed: p.authorPhone.isNotEmpty ? p.authorPhone : p.authorName,
-                width: 22,
-                height: 22,
+                width: 18,
+                height: 18,
               ),
             ),
     );
 
-    return Row(
-      children: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onAvatarTap,
-          child: avatar,
-        ),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            authorName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11, color: muted),
-          ),
-        ),
-        if (level.isNotEmpty) ...[
-          const SizedBox(width: 6),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 84),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0.5),
-              decoration: BoxDecoration(
-                color: _toneBg(context, tone),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                level,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w600,
-                  height: 1.4,
-                  color: _toneFg(context, tone),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildMetaRow(BuildContext context, {required bool compact}) {
-    final muted = context.textSecondaryColor;
-    final stats = <Widget>[
-      if (widget.showViews)
-        _statItem(
-          context,
-          icon: Icons.visibility_outlined,
-          label: formatRedbookCount(widget.post.viewCount),
-          color: muted,
-        ),
-      GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _toggleLike,
-        child: _statItem(
-          context,
-          icon: _liked ? Icons.favorite : Icons.favorite_border,
-          label: formatRedbookCount(_likeCount),
-          color: _liked ? _danger : muted,
-          minHeight: compact ? 40 : 20,
-        ),
-      ),
-      GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _openCoinDialog,
-        child: _statItem(
-          context,
-          icon: Icons.monetization_on_outlined,
-          label: formatRedbookCount(_coinCount),
-          color: _myCoins > 0 ? context.accentColor : muted,
-          minHeight: compact ? 40 : 20,
-        ),
-      ),
-    ];
-
-    return Row(
-      children: [
-        Expanded(
-          child: Row(
-            children: [
-              for (var i = 0; i < stats.length; i++) ...[
-                if (i > 0) SizedBox(width: compact ? 8 : 10),
-                stats[i],
-              ],
-            ],
-          ),
-        ),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: _toggleSave,
-          child: SizedBox(
-            width: compact ? 40 : 32,
-            height: compact ? 40 : 32,
-            child: Icon(
-              _saved ? Icons.bookmark : Icons.bookmark_border,
-              size: 18,
-              color: _saved ? context.accentColor : muted,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _statItem(
-    BuildContext context, {
-    required IconData icon,
-    required String label,
-    required Color color,
-    double minHeight = 20,
-  }) {
-    return ConstrainedBox(
-      constraints: BoxConstraints(minHeight: minHeight),
+    return SizedBox(
+      height: 24,
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 3),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              height: 1.0,
-              color: color,
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onAvatarTap,
+            child: avatar,
+          ),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Text(
+              authorName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: kRedbookFontFamily,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w400,
+                height: 1.2,
+                letterSpacing: 0,
+                color: muted,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _toggleLike,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _liked ? Icons.favorite : Icons.favorite_border,
+                    size: 16,
+                    color: likeColor,
+                  ),
+                  const SizedBox(width: 3),
+                  Text(
+                    formatRedbookCount(_likeCount),
+                    style: TextStyle(
+                      fontFamily: kRedbookFontFamily,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w400,
+                      height: 1.0,
+                      letterSpacing: 0,
+                      color: likeColor,
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures()
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -771,11 +579,12 @@ class _TextCover extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
           style: TextStyle(
+            fontFamily: kRedbookFontFamily,
             color: kRedbookCoverInk,
             fontSize: fontSize,
-            fontWeight: FontWeight.w800,
-            height: 1.4,
-            letterSpacing: -fontSize * 0.025,
+            fontWeight: FontWeight.w700,
+            height: 1.35,
+            letterSpacing: 0.2,
           ),
         ),
       ),

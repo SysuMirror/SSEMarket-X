@@ -5,6 +5,9 @@ import 'dart:ui' show Color;
 import 'package:sse_market_x/core/models/post_model.dart';
 import 'package:sse_market_x/core/utils/level_utils.dart';
 
+/// 小红书风格页面专用字体（Noto Sans SC 裁剪版，见 pubspec.yaml `fonts`）。
+const String kRedbookFontFamily = 'NotoSansSC';
+
 /// 无图帖封面文案完全为空时的兜底。
 const String kRedbookEmptyCoverText = '分享一篇帖子';
 

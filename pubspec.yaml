@@ -100,6 +100,20 @@ flutter:
     - assets/skins/programmers-day-2026/splash-mobile.webp
     - assets/skins/programmers-day-2026/stickers/
 
+  # 小红书风格首页专用字体：Noto Sans SC（SIL OFL 1.1），按 GB2312 常用字集裁剪，
+  # 缺字自动回退系统字体。见 assets/fonts/NotoSansSC-OFL.txt。
+  fonts:
+    - family: NotoSansSC
+      fonts:
+        - asset: assets/fonts/NotoSansSC-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/NotoSansSC-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/NotoSansSC-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/NotoSansSC-Bold.ttf
+          weight: 700
+
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
 

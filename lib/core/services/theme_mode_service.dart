@@ -9,7 +9,8 @@ class ThemeModeService extends ChangeNotifier {
 
   static const String _key = 'app_theme_mode';
 
-  ThemeMode _mode = ThemeMode.system;
+  /// 默认日间模式；用户在设置中主动选择「跟随系统 / 夜间」时才持久化覆盖。
+  ThemeMode _mode = ThemeMode.light;
   ThemeMode get mode => _mode;
 
   Future<void> init() async {
@@ -17,7 +18,7 @@ class ThemeModeService extends ChangeNotifier {
       final sp = await SharedPreferences.getInstance();
       _mode = _parse(sp.getString(_key));
     } catch (_) {
-      _mode = ThemeMode.system;
+      _mode = ThemeMode.light;
     }
   }
 
@@ -27,8 +28,10 @@ class ThemeModeService extends ChangeNotifier {
         return ThemeMode.light;
       case 'dark':
         return ThemeMode.dark;
-      default:
+      case 'system':
         return ThemeMode.system;
+      default:
+        return ThemeMode.light;
     }
   }
 

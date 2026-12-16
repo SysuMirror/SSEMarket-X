@@ -72,6 +72,22 @@ extension AppColorsExtension on BuildContext {
 /// 应用颜色配置
 /// 默认亮色/深色配色；主题（ThemeSpec）可在其上覆盖任意项。
 class AppColors {
+  /// 应用界面字体：随包附带的 Noto Sans SC 裁剪版（见 pubspec.yaml `fonts`）。
+  static const String fontFamily = 'NotoSansSC';
+
+  /// 中文界面字体回退链：iOS/macOS 苹方 → 鸿蒙/小米 → Android Noto →
+  /// Windows 微软雅黑。仅在不打包字体文件的前提下贴近小红书的字体观感。
+  static const List<String> fontFallback = <String>[
+    'PingFang SC',
+    'HarmonyOS Sans SC',
+    'MiSans',
+    'Noto Sans SC',
+    'Noto Sans CJK SC',
+    'Source Han Sans SC',
+    'Microsoft YaHei UI',
+    'Microsoft YaHei',
+  ];
+
   // 默认强调色 - 两种模式共用
   static const Color primary = Color(0xFF007DFF);
   static const Color secondary = Color(0xFF4CAF50);
@@ -203,6 +219,9 @@ class AppTheme {
       brightness: brightness,
       primaryColor: primary,
       scaffoldBackgroundColor: Colors.transparent,
+      // 统一使用随包的 Noto Sans SC（小红书风），缺字回退系统字体链。
+      fontFamily: AppColors.fontFamily,
+      fontFamilyFallback: AppColors.fontFallback,
       colorScheme: isDark
           ? ColorScheme.dark(
               primary: primary,

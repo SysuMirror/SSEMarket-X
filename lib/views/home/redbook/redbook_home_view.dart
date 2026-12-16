@@ -91,7 +91,7 @@ class _RedbookHomeViewState extends State<RedbookHomeView> {
     if (mounted) setState(() {});
   }
 
-  double _horizontalPadding(double width) => width <= 680 ? 12 : 24;
+  double _horizontalPadding(double width) => width <= 680 ? 8 : 20;
 
   double _bottomPadding(BuildContext context) =>
       kBottomNavigationBarHeight + MediaQuery.of(context).padding.bottom + 12;
@@ -319,7 +319,7 @@ class _RedbookHomeViewState extends State<RedbookHomeView> {
           mainAxisSize: MainAxisSize.min,
           children: [
             for (var i = 0; i < _tabs.length; i++) ...[
-              if (i > 0) const SizedBox(width: 16),
+              if (i > 0) const SizedBox(width: 20),
               _buildTab(context, _tabs[i]),
             ],
           ],
@@ -336,12 +336,12 @@ class _RedbookHomeViewState extends State<RedbookHomeView> {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Container(
-          padding: const EdgeInsets.only(bottom: 4),
+          padding: const EdgeInsets.only(bottom: 5),
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
                 color: active ? context.accentColor : Colors.transparent,
-                width: 2,
+                width: 2.5,
               ),
             ),
           ),
@@ -349,8 +349,11 @@ class _RedbookHomeViewState extends State<RedbookHomeView> {
             tab.label,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
+              fontFamily: kRedbookFontFamily,
+              fontSize: 14,
+              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+              height: 1.2,
+              letterSpacing: 0,
               color: active
                   ? context.textPrimaryColor
                   : context.textSecondaryColor,
@@ -403,9 +406,8 @@ class _RedbookHomeViewState extends State<RedbookHomeView> {
   Widget _buildFeed(BuildContext context, double width) {
     final compact = width <= 680;
     final hPad = _horizontalPadding(width);
-    final gap = compact ? 9.0 : 16.0;
+    final gap = compact ? 8.0 : 14.0;
     final columnCount = redbookColumnCount(width);
-    final screenWidth = MediaQuery.sizeOf(context).width;
     final posts = _allPosts;
     final metas = <int, RedbookCoverMeta>{
       for (final post in posts) post.id: redbookCoverMeta(post),
@@ -443,7 +445,6 @@ class _RedbookHomeViewState extends State<RedbookHomeView> {
                                 key: ValueKey<int>(post.id),
                                 post: post,
                                 apiService: widget.apiService,
-                                showViews: screenWidth > 520,
                                 coverPhrase: ai.isNotEmpty ? ai : meta.coverText,
                                 onTap: () => _openPost(post),
                                 onAvatarTap: () => _openAuthor(post),
@@ -477,7 +478,11 @@ class _RedbookHomeViewState extends State<RedbookHomeView> {
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 9),
           minimumSize: const Size(0, 0),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+          textStyle: const TextStyle(
+            fontFamily: kRedbookFontFamily,
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+          ),
         ),
         child: Text(label),
       );
@@ -494,7 +499,11 @@ class _RedbookHomeViewState extends State<RedbookHomeView> {
     } else if (_hasLoadedOnce && _posts.isNotEmpty) {
       child = Text(
         '已经到底了',
-        style: TextStyle(fontSize: 11, color: muted),
+        style: TextStyle(
+          fontFamily: kRedbookFontFamily,
+          fontSize: 12,
+          color: muted,
+        ),
       );
     } else {
       child = const SizedBox.shrink();
@@ -508,9 +517,9 @@ class _RedbookHomeViewState extends State<RedbookHomeView> {
   Widget _buildSkeleton(BuildContext context, double width) {
     final compact = width <= 680;
     final hPad = _horizontalPadding(width);
-    final gap = compact ? 9.0 : 16.0;
+    final gap = compact ? 8.0 : 14.0;
     final columnCount = redbookColumnCount(width);
-    final radius = compact ? 12.0 : 14.0;
+    final radius = compact ? 10.0 : 12.0;
     final barColor = context.isDark
         ? const Color(0xFF232833)
         : const Color(0xFFEEF0F4);
