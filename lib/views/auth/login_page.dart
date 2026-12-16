@@ -11,7 +11,6 @@ import 'package:sse_market_x/views/auth/privacy_policy_page.dart';
 import 'package:sse_market_x/shared/components/layout/auth_desktop_layout.dart';
 import 'package:sse_market_x/shared/components/utils/snackbar_helper.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
-import 'package:sse_market_x/views/index_page.dart';
 
 class LoginPage extends StatelessWidget {
   const LoginPage({super.key});

@@ -18,7 +18,6 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
   List<CacheFileInfo> _cacheFiles = [];
   Map<CacheCategory, List<CacheFileInfo>> _categorizedFiles = {};
   final Set<String> _selectedFiles = {};
-  bool _isLoading = true;
   bool _isSelectionMode = false;
   int _totalSize = 0;
   CacheCategory? _currentCategory; // null 表示全部
@@ -88,8 +87,6 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
   }
 
   Future<void> _loadCacheFiles() async {
-    setState(() => _isLoading = true);
-
     try {
       final files = await _cacheService.getCacheFiles();
       final size = await _cacheService.getCacheSize();
@@ -108,12 +105,10 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
           _cacheFiles = files;
           _categorizedFiles = categorized;
           _totalSize = size;
-          _isLoading = false;
         });
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _isLoading = false);
         SnackBarHelper.show(context, '加载缓存失败');
       }
     }
