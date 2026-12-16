@@ -139,10 +139,10 @@ class _PostCardState extends State<PostCard> {
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: cardColor,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(context.cardRadius),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(context.cardRadius),
         onTap: widget.onTap,
         child: Padding(
           padding: widget.isDense
@@ -632,13 +632,13 @@ class _PostCardState extends State<PostCard> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: AppColors.primary.withOpacity(0.1),
+        color: context.accentColor.withOpacity(0.1),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 11, color: AppColors.primary),
+          Icon(icon, size: 11, color: context.accentColor),
           const SizedBox(width: 3),
           Text(
             label,

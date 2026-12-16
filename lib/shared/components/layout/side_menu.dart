@@ -236,7 +236,7 @@ class _SideMenuState extends State<SideMenu> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary.withOpacity(0.08) : null,
+          color: isSelected ? context.accentColor.withOpacity(0.08) : null,
         ),
         child: Row(
           children: [
@@ -254,7 +254,7 @@ class _SideMenuState extends State<SideMenu> {
                     isSelected ? (iconDataSelected ?? iconData) : iconData,
                     size: 24,
                     color: isSelected
-                        ? AppColors.primary
+                        ? context.accentColor
                         : context.textSecondaryColor,
                   ),
                 // 未读消息红点
@@ -292,7 +292,7 @@ class _SideMenuState extends State<SideMenu> {
                 fontSize: 16,
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
                 color:
-                    isSelected ? AppColors.primary : context.textPrimaryColor,
+                    isSelected ? context.accentColor : context.textPrimaryColor,
               ),
             ),
           ],

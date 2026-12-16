@@ -754,7 +754,7 @@ class _EmojiPickerButtonState extends State<EmojiPickerButton> {
         onPressed: _toggleOverlay,
         icon: Icon(Icons.emoji_emotions_outlined, size: widget.size * 0.5),
         color: isActive
-            ? (widget.activeColor ?? AppColors.primary)
+            ? (widget.activeColor ?? context.accentColor)
             : (widget.inactiveColor ?? context.textSecondaryColor),
         padding: EdgeInsets.zero,
         constraints: const BoxConstraints(),

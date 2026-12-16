@@ -320,8 +320,8 @@ class _LoginFormState extends State<LoginForm> {
       child: ElevatedButton(
         onPressed: canSubmit ? _onLoginPressed : null,
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          disabledBackgroundColor: AppColors.primary.withOpacity(0.4),
+          backgroundColor: context.accentColor,
+          disabledBackgroundColor: context.accentColor.withOpacity(0.4),
           disabledForegroundColor: Colors.white.withOpacity(0.6),
           foregroundColor: Colors.white,
           elevation: 0,
@@ -359,7 +359,7 @@ class _LoginFormState extends State<LoginForm> {
           child: Checkbox(
             value: _agreedToTerms,
             onChanged: (v) => setState(() => _agreedToTerms = v ?? false),
-            activeColor: AppColors.primary,
+            activeColor: context.accentColor,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(4),
             ),
@@ -612,7 +612,7 @@ class _LoginFormState extends State<LoginForm> {
           child: OutlinedButton(
             onPressed: _onRegisterPressed,
             style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.primary,
+              foregroundColor: context.accentColor,
               side: const BorderSide(color: AppColors.primary),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),

@@ -135,7 +135,7 @@ class _PostMusicCardState extends State<PostMusicCard> {
                       height: 44,
                       child: music.coverUrl == null
                           ? Container(
-                              color: AppColors.primary.withOpacity(0.1),
+                              color: context.accentColor.withOpacity(0.1),
                               child: const Icon(Icons.music_note_rounded,
                                   color: AppColors.primary),
                             )
@@ -146,7 +146,7 @@ class _PostMusicCardState extends State<PostMusicCard> {
                               fit: BoxFit.cover,
                               category: CacheCategory.other,
                               errorWidget: Container(
-                                color: AppColors.primary.withOpacity(0.1),
+                                color: context.accentColor.withOpacity(0.1),
                                 child: const Icon(Icons.music_note_rounded,
                                     color: AppColors.primary),
                               ),
@@ -190,7 +190,7 @@ class _PostMusicCardState extends State<PostMusicCard> {
                           ? Icons.pause_circle_filled_rounded
                           : Icons.play_circle_fill_rounded,
                       size: 30,
-                      color: AppColors.primary,
+                      color: context.accentColor,
                     ),
                     onPressed: _play,
                   ),

@@ -633,7 +633,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
                     icon: Icon(
                       _showPreview ? Icons.edit : Icons.visibility,
                       color: _showPreview
-                          ? AppColors.primary
+                          ? context.accentColor
                           : context.textSecondaryColor,
                     ),
                     tooltip: _showPreview ? '编辑' : '预览',
@@ -651,7 +651,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
                       fontSize: 16,
                       color: _isSubmitting
                           ? context.textSecondaryColor
-                          : AppColors.primary,
+                          : context.accentColor,
                     ),
                   ),
                 ),
@@ -696,7 +696,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
                       icon: Icon(
                         _showPreview ? Icons.edit : Icons.visibility,
                         color: _showPreview
-                            ? AppColors.primary
+                            ? context.accentColor
                             : context.textSecondaryColor,
                       ),
                       tooltip: _showPreview ? '编辑' : '预览',
@@ -714,7 +714,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
                         fontSize: 16,
                         color: _isSubmitting
                             ? context.textSecondaryColor
-                            : AppColors.primary,
+                            : context.accentColor,
                       ),
                     ),
                   ),
@@ -987,12 +987,12 @@ class _CreatePostPageState extends State<CreatePostPage> {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: selected
-              ? AppColors.primary.withOpacity(0.1)
+              ? context.accentColor.withOpacity(0.1)
               : context.backgroundColor,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: selected
-                ? AppColors.primary
+                ? context.accentColor
                 : context.dividerColor.withOpacity(0.5),
           ),
         ),
@@ -1004,7 +1004,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
                 icon,
                 size: 13,
                 color: selected
-                    ? AppColors.primary
+                    ? context.accentColor
                     : context.textSecondaryColor,
               ),
               const SizedBox(width: 4),
@@ -1015,7 +1015,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
                 fontSize: 12,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                 color:
-                    selected ? AppColors.primary : context.textSecondaryColor,
+                    selected ? context.accentColor : context.textSecondaryColor,
               ),
             ),
           ],
@@ -1493,7 +1493,7 @@ class _MusicPickerSheetState extends State<_MusicPickerSheet> {
                           width: 42,
                           height: 42,
                           decoration: BoxDecoration(
-                            color: AppColors.primary.withAlpha(20),
+                            color: context.accentColor.withAlpha(20),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: const Icon(Icons.music_note,

@@ -10,6 +10,8 @@ import 'package:sse_market_x/core/services/storage_service.dart';
 import 'package:sse_market_x/core/utils/annual_report_config.dart';
 import 'package:sse_market_x/core/services/watch_later_service.dart';
 import 'package:sse_market_x/core/services/blur_effect_service.dart';
+import 'package:sse_market_x/core/skins/skin_service.dart';
+import 'package:sse_market_x/core/theme/theme_spec.dart';
 import 'package:sse_market_x/core/utils/level_utils.dart';
 import 'package:sse_market_x/shared/components/layout/theme_mode_toggle_button.dart';
 import 'package:sse_market_x/shared/components/lists/settings_list_item.dart';
@@ -26,6 +28,7 @@ import 'package:sse_market_x/views/profile/settings_page.dart';
 import 'package:sse_market_x/views/coin/coin_center_page.dart';
 import 'package:sse_market_x/views/profile/watch_later_page.dart';
 import 'package:sse_market_x/views/home/annual_report_page.dart';
+import 'package:sse_market_x/views/theme/theme_manage_page.dart';
 
 class MyPage extends StatefulWidget {
   const MyPage({super.key, required this.apiService});
@@ -277,6 +280,7 @@ class _MyPageState extends State<MyPage> {
             child: Column(
               children: [
                 _buildUserInfoCard(context),
+                _buildAppearanceSection(context),
                 _buildAnnualReportSection(context),
                 _buildMainMenu(context),
                 _buildOtherOptions(context),
@@ -559,6 +563,154 @@ class _MyPageState extends State<MyPage> {
         ),
       ],
     );
+  }
+
+  /// 外观与主题：快捷切换首页风格并进入主题管理。
+  Widget _buildAppearanceSection(BuildContext context) {
+    return AnimatedBuilder(
+      animation: SkinService(),
+      builder: (context, _) {
+        final current = SkinService().homeStyle;
+        final activeName = SkinService().activeCustomSkin?.name.trim() ?? '';
+        final summary = activeName.isNotEmpty ? activeName : '默认主题';
+        return Container(
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          padding: const EdgeInsets.fromLTRB(14, 12, 10, 4),
+          decoration: BoxDecoration(
+            color: context.surfaceColor,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: Text(
+                  '外观与主题',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: context.textPrimaryColor,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: Row(
+                  children: [
+                    Text(
+                      '首页风格',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: context.textSecondaryColor,
+                      ),
+                    ),
+                    const Spacer(),
+                    _homeStyleChip(context, HomeStyle.minimal, current),
+                    const SizedBox(width: 6),
+                    _homeStyleChip(context, HomeStyle.redbook, current),
+                  ],
+                ),
+              ),
+              Divider(
+                height: 18,
+                color: context.dividerColor.withValues(alpha: 0.4),
+              ),
+              InkWell(
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          ThemeManagePage(apiService: widget.apiService),
+                    ),
+                  );
+                },
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 8, right: 0),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.palette_outlined,
+                        size: 18,
+                        color: context.accentColor,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '主题管理',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: context.textPrimaryColor,
+                          ),
+                        ),
+                      ),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 96),
+                        child: Text(
+                          summary,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: context.textTertiaryColor,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: context.textTertiaryColor,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _homeStyleChip(
+    BuildContext context,
+    HomeStyle style,
+    HomeStyle current,
+  ) {
+    final selected = style == current;
+    return GestureDetector(
+      onTap: () => _setHomeStyle(style),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: selected ? context.accentColor : context.backgroundColor,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected
+                ? context.accentColor
+                : context.dividerColor.withOpacity(0.6),
+          ),
+        ),
+        child: Text(
+          style.label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            color: selected ? Colors.white : context.textSecondaryColor,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _setHomeStyle(HomeStyle style) async {
+    final res = await SkinService().setHomeStyle(style);
+    if (!mounted) return;
+    if (!res.ok) {
+      SnackBarHelper.show(context, res.msg.isNotEmpty ? res.msg : '切换失败');
+    }
   }
 
   /// 年度报告入口：独立成一组，仅在 newSSE router 规定的活动时间内展示

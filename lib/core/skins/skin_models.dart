@@ -1,3 +1,5 @@
+import 'package:sse_market_x/core/theme/theme_spec.dart';
+
 /// 全站皮肤定义（对齐 web `src/skins/types.ts`）。
 class SkinDefinition {
   final String id;
@@ -145,6 +147,9 @@ class ThemeSettings {
   /// 帖子卡片不透明度 0-100；仅在全站背景开启时生效，默认 70。
   final int postCardOpacity;
 
+  /// 首页信息流风格（极简 / 小红书）。
+  final HomeStyle homeStyle;
+
   const ThemeSettings({
     this.themeMode = 'auto',
     this.splashEnabled = true,
@@ -153,6 +158,7 @@ class ThemeSettings {
     this.customBackgroundUrl = '',
     this.customSkinId = 0,
     this.postCardOpacity = 70,
+    this.homeStyle = HomeStyle.minimal,
   });
 
   ThemeSettings copyWith({
@@ -163,6 +169,7 @@ class ThemeSettings {
     String? customBackgroundUrl,
     int? customSkinId,
     int? postCardOpacity,
+    HomeStyle? homeStyle,
   }) {
     return ThemeSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -172,6 +179,7 @@ class ThemeSettings {
       customBackgroundUrl: customBackgroundUrl ?? this.customBackgroundUrl,
       customSkinId: customSkinId ?? this.customSkinId,
       postCardOpacity: postCardOpacity ?? this.postCardOpacity,
+      homeStyle: homeStyle ?? this.homeStyle,
     );
   }
 
@@ -183,6 +191,7 @@ class ThemeSettings {
         'customBackgroundUrl': customBackgroundUrl,
         'customSkinId': customSkinId,
         'postCardOpacity': postCardOpacity,
+        'homeStyle': homeStyle.wire,
       };
 
   static int _clampOpacity(dynamic raw) {
@@ -210,6 +219,7 @@ class ThemeSettings {
       customBackgroundUrl: raw['customBackgroundUrl']?.toString() ?? '',
       customSkinId: customSkinId < 0 ? 0 : customSkinId,
       postCardOpacity: _clampOpacity(raw['postCardOpacity']),
+      homeStyle: HomeStyle.fromWire(raw['homeStyle']?.toString()),
     );
   }
 }
@@ -219,7 +229,9 @@ bool _isHttpUrl(String value) {
   return RegExp(r'^https?://', caseSensitive: false).hasMatch(url);
 }
 
-/// 用户自定义皮肤（皮肤库条目，对齐 web `src/api/skin/userSkin.ts`）。
+/// 用户自定义皮肤/主题（皮肤库条目，对齐 web `src/api/skin/userSkin.ts`）。
+///
+/// 桌面/手机两张图是主题背景；[spec] 是主题的样式配置（风格、配色、卡片圆角）。
 class UserSkin {
   final int skinID;
   final String name;
@@ -233,6 +245,10 @@ class UserSkin {
   final bool inLibrary;
   final String shareToken;
   final String createdAt;
+  final ThemeSpec spec;
+
+  /// 热度：有多少用户把它加进了主题库。
+  final int addedCount;
 
   const UserSkin({
     required this.skinID,
@@ -247,6 +263,8 @@ class UserSkin {
     this.inLibrary = false,
     this.shareToken = '',
     this.createdAt = '',
+    this.spec = ThemeSpec.defaults,
+    this.addedCount = 0,
   });
 
   ActiveCustomSkin toActive() => ActiveCustomSkin(
@@ -255,6 +273,7 @@ class UserSkin {
         desktopUrl: desktopUrl,
         mobileUrl: mobileUrl,
         ownerName: ownerName,
+        spec: spec,
       );
 
   static UserSkin? tryParse(dynamic raw) {
@@ -288,17 +307,20 @@ class UserSkin {
       inLibrary: map['inLibrary'] == true,
       shareToken: strOf('shareToken'),
       createdAt: strOf('createdAt'),
+      spec: ThemeSpec.fromJson(map['spec']),
+      addedCount: numOf('addedCount'),
     );
   }
 }
 
-/// 服务端解析好的当前自定义皮肤（桌面/手机双图）。
+/// 服务端解析好的当前自定义皮肤（桌面/手机双图 + 主题配置）。
 class ActiveCustomSkin {
   final int skinID;
   final String name;
   final String desktopUrl;
   final String mobileUrl;
   final String ownerName;
+  final ThemeSpec spec;
 
   const ActiveCustomSkin({
     required this.skinID,
@@ -306,6 +328,7 @@ class ActiveCustomSkin {
     this.desktopUrl = '',
     this.mobileUrl = '',
     this.ownerName = '',
+    this.spec = ThemeSpec.defaults,
   });
 
   static ActiveCustomSkin? tryParse(dynamic raw) {
@@ -332,6 +355,7 @@ class ActiveCustomSkin {
       desktopUrl: desktopUrl,
       mobileUrl: mobileUrl,
       ownerName: strOf('ownerName'),
+      spec: ThemeSpec.fromJson(map['spec']),
     );
   }
 }

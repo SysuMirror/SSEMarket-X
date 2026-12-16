@@ -65,7 +65,7 @@ class _CustomSwitchState extends State<CustomSwitch>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final activeColor = widget.activeColor ?? AppColors.primary;
+    final activeColor = widget.activeColor ?? context.accentColor;
     final inactiveColor = widget.inactiveColor ??
         (isDark ? const Color(0xFF3A3A3A) : Colors.grey.shade300);
     final thumbColor = widget.thumbColor ?? Colors.white;

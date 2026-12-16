@@ -7,8 +7,11 @@ import 'package:sse_market_x/core/models/post_model.dart';
 import 'package:sse_market_x/core/models/user_model.dart';
 import 'package:sse_market_x/core/services/storage_service.dart';
 import 'package:sse_market_x/core/services/browse_history_service.dart';
+import 'package:sse_market_x/core/skins/skin_service.dart';
+import 'package:sse_market_x/core/theme/theme_spec.dart';
 import 'package:sse_market_x/views/post/create_post_page.dart';
 import 'package:sse_market_x/views/post/post_detail_page.dart';
+import 'package:sse_market_x/views/home/redbook/redbook_home_view.dart';
 import 'package:sse_market_x/views/home/search_page.dart';
 import 'package:sse_market_x/views/home/teacher_page.dart';
 import 'package:sse_market_x/shared/components/layout/home_header.dart';
@@ -518,13 +521,22 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    // 依赖 SkinScope 继承通知器：在设置页切换首页风格/主题后自动重建。
+    final skin = context.dependOnInheritedWidgetOfExactType<SkinScope>()?.notifier ??
+        SkinService();
+    final isRedbook = skin.homeStyle == HomeStyle.redbook;
     return MiniProgramPullDownHost(
       topOffset: 0,
       onOpenChanged: widget.onPanelOpenChanged,
       panelBuilder: (context, close) => MiniProgramPanel(onClose: close),
       // 头部 + 标签栏 + 列表作为一个整体：下拉时一起下移，
       // 小程序面板在下面像抽屉一样被拉开，展开后占满整屏。
-      child: Column(
+      child: isRedbook
+          ? RedbookHomeView(
+              apiService: widget.apiService,
+              onPostTap: LayoutConfig.of(context)?.onPostTap ?? widget.onPostTap,
+            )
+          : Column(
         children: [
           _buildHeader(context),
           Expanded(
@@ -826,14 +838,14 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
     required bool desc,
     required VoidCallback onTap,
   }) {
-    final color = active ? AppColors.primary : context.textSecondaryColor;
+    final color = active ? context.accentColor : context.textSecondaryColor;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           color: active
-              ? AppColors.primary.withOpacity(0.1)
+              ? context.accentColor.withOpacity(0.1)
               : context.surfaceColor,
           borderRadius: BorderRadius.circular(999),
         ),
@@ -863,14 +875,14 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Widget _buildFeaturedChip() {
     final active = _featuredOnly;
-    final color = active ? AppColors.primary : context.textSecondaryColor;
+    final color = active ? context.accentColor : context.textSecondaryColor;
     return GestureDetector(
       onTap: _onToggleFeatured,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           color: active
-              ? AppColors.primary.withOpacity(0.1)
+              ? context.accentColor.withOpacity(0.1)
               : context.surfaceColor,
           borderRadius: BorderRadius.circular(999),
         ),
@@ -905,7 +917,7 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.08),
+              color: context.accentColor.withOpacity(0.08),
               borderRadius: BorderRadius.circular(999),
             ),
             child: Row(
@@ -914,7 +926,7 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 Icon(
                   Icons.auto_awesome,
                   size: 13,
-                  color: AppColors.primary,
+                  color: context.accentColor,
                 ),
                 const SizedBox(width: 4),
                 Text(
@@ -922,7 +934,7 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.primary,
+                    color: context.accentColor,
                   ),
                 ),
               ],
@@ -980,8 +992,8 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [
-                  AppColors.primary,
-                  AppColors.primary.withOpacity(0.9),
+                  context.accentColor,
+                  context.accentColor.withOpacity(0.9),
                 ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
@@ -989,7 +1001,7 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
               borderRadius: BorderRadius.circular(16),
               boxShadow: [
                 BoxShadow(
-                  color: AppColors.primary.withOpacity(0.3),
+                  color: context.accentColor.withOpacity(0.3),
                   blurRadius: 8,
                   offset: const Offset(0, 2),
                 ),

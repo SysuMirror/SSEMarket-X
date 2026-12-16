@@ -89,7 +89,7 @@ class _FeedbackPageState extends State<FeedbackPage> {
                 fontSize: 16,
                 color: _isSubmitting
                     ? context.textSecondaryColor
-                    : AppColors.primary,
+                    : context.accentColor,
               ),
             ),
           ),

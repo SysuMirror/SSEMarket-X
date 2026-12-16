@@ -621,7 +621,7 @@ class _IndexPageState extends State<IndexPage>
                   height: 1.1,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                   color:
-                      selected ? AppColors.primary : context.textSecondaryColor,
+                      selected ? context.accentColor : context.textSecondaryColor,
                 ),
               ),
             ],
@@ -646,11 +646,11 @@ class _IndexPageState extends State<IndexPage>
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: AppColors.primary,
+                  color: context.accentColor,
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
-                      color: AppColors.primary.withOpacity(0.35),
+                      color: context.accentColor.withOpacity(0.35),
                       blurRadius: 8,
                       offset: const Offset(0, 2),
                     ),

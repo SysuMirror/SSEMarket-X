@@ -300,7 +300,7 @@ class _NoticePageState extends State<NoticePage>
                   style: TextStyle(
                     fontSize: 15,
                     color: isSelected
-                        ? AppColors.primary
+                        ? context.accentColor
                         : context.textSecondaryColor,
                     fontWeight:
                         isSelected ? FontWeight.w600 : FontWeight.normal,
@@ -340,7 +340,7 @@ class _NoticePageState extends State<NoticePage>
             height: 3,
             width: isSelected ? 20 : 0,
             decoration: BoxDecoration(
-              color: AppColors.primary,
+              color: context.accentColor,
               borderRadius: BorderRadius.circular(1.5),
             ),
             margin: const EdgeInsets.only(bottom: 1),
@@ -367,7 +367,7 @@ class _NoticePageState extends State<NoticePage>
     return RefreshIndicator(
       edgeOffset: topPadding,
       onRefresh: () => _loadNotices(refresh: true),
-      color: AppColors.primary,
+      color: context.accentColor,
       child: ListView.builder(
         padding:
             EdgeInsets.fromLTRB(16, topPadding + 16, 16, bottomPadding + 16),

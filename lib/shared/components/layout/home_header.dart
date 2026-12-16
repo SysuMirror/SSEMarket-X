@@ -232,7 +232,7 @@ class HomeHeader extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 15,
                                   color: selected
-                                      ? AppColors.primary
+                                      ? context.accentColor
                                       : context.textSecondaryColor,
                                   fontWeight: selected
                                       ? FontWeight.w600
@@ -246,7 +246,7 @@ class HomeHeader extends StatelessWidget {
                               height: 3,
                               width: selected ? 20 : 0,
                               decoration: BoxDecoration(
-                                color: AppColors.primary,
+                                color: context.accentColor,
                                 borderRadius: BorderRadius.circular(1.5),
                               ),
                               margin: const EdgeInsets.only(bottom: 1),

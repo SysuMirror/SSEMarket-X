@@ -24,7 +24,7 @@ class ToolbarIconButton extends StatelessWidget {
 
     final Color iconColor = !enabled
         ? context.dividerColor
-        : (isActive ? AppColors.primary : context.textSecondaryColor);
+        : (isActive ? context.accentColor : context.textSecondaryColor);
 
     return Tooltip(
       message: tooltip,
@@ -38,11 +38,11 @@ class ToolbarIconButton extends StatelessWidget {
             onTap: enabled ? onPressed : null,
             splashColor: Colors.transparent,
             highlightColor: Colors.transparent,
-            hoverColor: AppColors.primary.withOpacity(0.06),
+            hoverColor: context.accentColor.withOpacity(0.06),
             child: Container(
               decoration: BoxDecoration(
                 color: isActive
-                    ? AppColors.primary.withOpacity(0.08)
+                    ? context.accentColor.withOpacity(0.08)
                     : Colors.transparent,
                 shape: BoxShape.circle,
               ),

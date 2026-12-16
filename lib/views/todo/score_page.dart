@@ -303,7 +303,7 @@ class _ScorePageState extends State<ScorePage> {
                 ElevatedButton(
                   onPressed: () => _fetchPosts(refresh: true),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
+                    backgroundColor: context.accentColor,
                     foregroundColor: Colors.white,
                   ),
                   child: const Text('刷新重试'),
@@ -318,7 +318,7 @@ class _ScorePageState extends State<ScorePage> {
     return RefreshIndicator(
       edgeOffset: topPadding,
       onRefresh: () => _fetchPosts(refresh: true),
-      color: AppColors.primary,
+      color: context.accentColor,
       child: Stack(
         children: [
           ListView.builder(
@@ -439,8 +439,8 @@ class _ScorePageState extends State<ScorePage> {
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [
-                  AppColors.primary,
-                  AppColors.primary.withOpacity(0.9),
+                  context.accentColor,
+                  context.accentColor.withOpacity(0.9),
                 ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
@@ -448,7 +448,7 @@ class _ScorePageState extends State<ScorePage> {
               borderRadius: BorderRadius.circular(16),
               boxShadow: [
                 BoxShadow(
-                  color: AppColors.primary.withOpacity(0.3),
+                  color: context.accentColor.withOpacity(0.3),
                   blurRadius: 8,
                   offset: const Offset(0, 2),
                 ),

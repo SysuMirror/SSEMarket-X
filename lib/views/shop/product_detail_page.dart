@@ -124,7 +124,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             style: TextStyle(
               fontSize: 14,
               color:
-                  _isOperating ? context.textTertiaryColor : AppColors.primary,
+                  _isOperating ? context.textTertiaryColor : context.accentColor,
             ),
           ),
         ),
@@ -547,7 +547,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
               ),
             ),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
+              backgroundColor: context.accentColor,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),

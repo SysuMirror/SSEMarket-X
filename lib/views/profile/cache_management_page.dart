@@ -452,7 +452,7 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: isSelected ? AppColors.primary : context.dividerColor,
+            color: isSelected ? context.accentColor : context.dividerColor,
             width: isSelected ? 2 : 1,
           ),
         ),
@@ -474,7 +474,7 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
             if (isSelected)
               Container(
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.3),
+                  color: context.accentColor.withOpacity(0.3),
                   borderRadius: BorderRadius.circular(7),
                 ),
               ),
@@ -488,11 +488,11 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
                   height: 24,
                   decoration: BoxDecoration(
                     color:
-                        isSelected ? AppColors.primary : context.surfaceColor,
+                        isSelected ? context.accentColor : context.surfaceColor,
                     shape: BoxShape.circle,
                     border: Border.all(
                       color:
-                          isSelected ? AppColors.primary : context.dividerColor,
+                          isSelected ? context.accentColor : context.dividerColor,
                       width: 2,
                     ),
                   ),
@@ -643,7 +643,7 @@ class _CategoryChip extends StatelessWidget {
                       fontWeight:
                           isSelected ? FontWeight.w600 : FontWeight.normal,
                       color: isSelected
-                          ? AppColors.primary
+                          ? context.accentColor
                           : context.textSecondaryColor,
                     ),
                   ),
@@ -655,7 +655,7 @@ class _CategoryChip extends StatelessWidget {
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
                         color: isSelected
-                            ? AppColors.primary.withOpacity(0.7)
+                            ? context.accentColor.withOpacity(0.7)
                             : context.textTertiaryColor,
                       ),
                     ),
@@ -669,7 +669,7 @@ class _CategoryChip extends StatelessWidget {
               height: 2,
               width: isSelected ? 20 : 0,
               decoration: BoxDecoration(
-                color: AppColors.primary,
+                color: context.accentColor,
                 borderRadius: BorderRadius.circular(1),
               ),
             ),

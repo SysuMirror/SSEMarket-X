@@ -776,7 +776,7 @@ class _BrowseHistoryPageState extends State<BrowseHistoryPage> {
               child: Container(
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? AppColors.primary.withOpacity(0.1)
+                      ? context.accentColor.withOpacity(0.1)
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -791,11 +791,11 @@ class _BrowseHistoryPageState extends State<BrowseHistoryPage> {
                 width: 24,
                 height: 24,
                 decoration: BoxDecoration(
-                  color: isSelected ? AppColors.primary : context.surfaceColor,
+                  color: isSelected ? context.accentColor : context.surfaceColor,
                   shape: BoxShape.circle,
                   border: Border.all(
                     color:
-                        isSelected ? AppColors.primary : context.dividerColor,
+                        isSelected ? context.accentColor : context.dividerColor,
                     width: 2,
                   ),
                   boxShadow: [
@@ -897,7 +897,7 @@ class _BrowseHistoryPageState extends State<BrowseHistoryPage> {
             Positioned.fill(
               child: Container(
                 color: isSelected
-                    ? AppColors.primary.withOpacity(0.1)
+                    ? context.accentColor.withOpacity(0.1)
                     : Colors.transparent,
               ),
             ),
@@ -910,11 +910,11 @@ class _BrowseHistoryPageState extends State<BrowseHistoryPage> {
                 width: 24,
                 height: 24,
                 decoration: BoxDecoration(
-                  color: isSelected ? AppColors.primary : context.surfaceColor,
+                  color: isSelected ? context.accentColor : context.surfaceColor,
                   shape: BoxShape.circle,
                   border: Border.all(
                     color:
-                        isSelected ? AppColors.primary : context.dividerColor,
+                        isSelected ? context.accentColor : context.dividerColor,
                     width: 2,
                   ),
                   boxShadow: [
@@ -1013,7 +1013,7 @@ class _HistoryTabChip extends StatelessWidget {
                       fontWeight:
                           isSelected ? FontWeight.w600 : FontWeight.normal,
                       color: isSelected
-                          ? AppColors.primary
+                          ? context.accentColor
                           : context.textSecondaryColor,
                     ),
                   ),
@@ -1025,7 +1025,7 @@ class _HistoryTabChip extends StatelessWidget {
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
                         color: isSelected
-                            ? AppColors.primary.withOpacity(0.7)
+                            ? context.accentColor.withOpacity(0.7)
                             : context.textTertiaryColor,
                       ),
                     ),
@@ -1038,7 +1038,7 @@ class _HistoryTabChip extends StatelessWidget {
               height: 2,
               width: isSelected ? 20 : 0,
               decoration: BoxDecoration(
-                color: AppColors.primary,
+                color: context.accentColor,
                 borderRadius: BorderRadius.circular(1),
               ),
             ),

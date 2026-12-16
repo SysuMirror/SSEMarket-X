@@ -218,7 +218,7 @@ class _ChatListPageState extends State<ChatListPage>
               _initWebSocket();
               await Future.delayed(const Duration(seconds: 1));
             },
-            color: AppColors.primary,
+            color: context.accentColor,
             child: ListView.builder(
               padding: padding,
               itemCount: _contacts.length,
@@ -341,7 +341,7 @@ class _ChatListPageState extends State<ChatListPage>
                               style: TextStyle(
                                 fontSize: 12,
                                 color: hasUnread
-                                    ? AppColors.primary
+                                    ? context.accentColor
                                     : context.textTertiaryColor,
                               ),
                             ),

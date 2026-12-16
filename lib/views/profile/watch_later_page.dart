@@ -395,7 +395,7 @@ class _WatchLaterPageState extends State<WatchLaterPage> {
             Positioned.fill(
               child: Container(
                 color: isSelected
-                    ? AppColors.primary.withOpacity(0.1)
+                    ? context.accentColor.withOpacity(0.1)
                     : Colors.transparent,
               ),
             ),
@@ -407,11 +407,11 @@ class _WatchLaterPageState extends State<WatchLaterPage> {
                 width: 24,
                 height: 24,
                 decoration: BoxDecoration(
-                  color: isSelected ? AppColors.primary : context.surfaceColor,
+                  color: isSelected ? context.accentColor : context.surfaceColor,
                   shape: BoxShape.circle,
                   border: Border.all(
                     color:
-                        isSelected ? AppColors.primary : context.dividerColor,
+                        isSelected ? context.accentColor : context.dividerColor,
                     width: 2,
                   ),
                   boxShadow: [

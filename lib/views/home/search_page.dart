@@ -359,7 +359,7 @@ class _SearchPageState extends State<SearchPage> {
             ),
             style: TextStyle(fontSize: 14, color: context.textPrimaryColor),
             textInputAction: TextInputAction.search,
-            cursorColor: AppColors.primary,
+            cursorColor: context.accentColor,
             onSubmitted: (_) => _onSearch(),
           ),
         ),
@@ -808,8 +808,8 @@ class _SearchPageState extends State<SearchPage> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  backgroundColor: AppColors.primary.withOpacity(0.08),
-                  foregroundColor: AppColors.primary,
+                  backgroundColor: context.accentColor.withOpacity(0.08),
+                  foregroundColor: context.accentColor,
                   shape: const StadiumBorder(),
                 ),
                 child: const Text(

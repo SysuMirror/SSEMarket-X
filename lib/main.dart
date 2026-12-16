@@ -41,13 +41,15 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final themeService = ThemeModeService();
+    final skinService = SkinService();
     return ListenableBuilder(
-      listenable: themeService,
+      listenable: Listenable.merge([themeService, skinService]),
       builder: (context, _) {
+        final spec = skinService.activeThemeSpec;
         return MaterialApp.router(
           title: '软工集市',
-          theme: AppTheme.lightTheme,
-          darkTheme: AppTheme.darkTheme,
+          theme: AppTheme.light(spec),
+          darkTheme: AppTheme.dark(spec),
           themeMode: themeService.mode, // 跟随系统 / 日间 / 夜间
           routerConfig: appRouter,
           builder: (context, child) {

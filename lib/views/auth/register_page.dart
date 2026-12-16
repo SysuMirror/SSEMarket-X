@@ -381,7 +381,7 @@ class _RegisterPageState extends State<RegisterPage> {
           height: 32,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: isActive ? AppColors.primary : context.dividerColor,
+            color: isActive ? context.accentColor : context.dividerColor,
           ),
           alignment: Alignment.center,
           child: Text(
@@ -397,7 +397,7 @@ class _RegisterPageState extends State<RegisterPage> {
           label,
           style: TextStyle(
             fontSize: 12,
-            color: isActive ? AppColors.primary : context.textSecondaryColor,
+            color: isActive ? context.accentColor : context.textSecondaryColor,
           ),
         ),
       ],
@@ -439,8 +439,8 @@ class _RegisterPageState extends State<RegisterPage> {
                 ? _sendCode
                 : null,
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              disabledBackgroundColor: AppColors.primary.withOpacity(0.4),
+              backgroundColor: context.accentColor,
+              disabledBackgroundColor: context.accentColor.withOpacity(0.4),
               disabledForegroundColor: Colors.white.withOpacity(0.6),
               foregroundColor: Colors.white,
               elevation: 0,
@@ -522,7 +522,7 @@ class _RegisterPageState extends State<RegisterPage> {
                     });
                   },
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.primary,
+                    foregroundColor: context.accentColor,
                     side: const BorderSide(color: AppColors.primary),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -544,8 +544,8 @@ class _RegisterPageState extends State<RegisterPage> {
                       ? _verifyCode
                       : null,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    disabledBackgroundColor: AppColors.primary.withOpacity(0.4),
+                    backgroundColor: context.accentColor,
+                    disabledBackgroundColor: context.accentColor.withOpacity(0.4),
                     disabledForegroundColor: Colors.white.withOpacity(0.6),
                     foregroundColor: Colors.white,
                     elevation: 0,
@@ -604,7 +604,7 @@ class _RegisterPageState extends State<RegisterPage> {
                     });
                   },
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.primary,
+                    foregroundColor: context.accentColor,
                     side: const BorderSide(color: AppColors.primary),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -628,8 +628,8 @@ class _RegisterPageState extends State<RegisterPage> {
                       ? _register
                       : null,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    disabledBackgroundColor: AppColors.primary.withOpacity(0.4),
+                    backgroundColor: context.accentColor,
+                    disabledBackgroundColor: context.accentColor.withOpacity(0.4),
                     disabledForegroundColor: Colors.white.withOpacity(0.6),
                     foregroundColor: Colors.white,
                     elevation: 0,

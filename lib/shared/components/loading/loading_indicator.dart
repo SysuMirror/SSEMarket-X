@@ -45,7 +45,7 @@ class LoadingIndicator extends StatelessWidget {
             height: size,
             child: CircularProgressIndicator(
               strokeWidth: strokeWidth,
-              color: AppColors.primary,
+              color: context.accentColor,
             ),
           ),
           if (showMessage && message != null) ...[
@@ -90,7 +90,7 @@ class LoadingRow extends StatelessWidget {
             height: size,
             child: CircularProgressIndicator(
               strokeWidth: strokeWidth,
-              color: AppColors.primary,
+              color: context.accentColor,
             ),
           ),
           const SizedBox(width: 8),

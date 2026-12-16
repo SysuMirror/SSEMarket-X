@@ -430,14 +430,14 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
               icon,
               size: 22,
               color:
-                  isActive ? AppColors.primary : Colors.white.withOpacity(0.5),
+                  isActive ? context.accentColor : Colors.white.withOpacity(0.5),
             ),
             const SizedBox(height: 4),
             Text(
               label,
               style: TextStyle(
                 color: isActive
-                    ? AppColors.primary
+                    ? context.accentColor
                     : Colors.white.withOpacity(0.5),
                 fontSize: 11,
                 fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
@@ -494,7 +494,7 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
                               horizontal: 14, vertical: 8),
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? AppColors.primary
+                                ? context.accentColor
                                 : Colors.white.withOpacity(0.1),
                             borderRadius: BorderRadius.circular(18),
                           ),
@@ -622,10 +622,10 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
         Expanded(
           child: SliderTheme(
             data: SliderThemeData(
-              activeTrackColor: AppColors.primary,
+              activeTrackColor: context.accentColor,
               inactiveTrackColor: Colors.white.withOpacity(0.15),
               thumbColor: Colors.white,
-              overlayColor: AppColors.primary.withOpacity(0.2),
+              overlayColor: context.accentColor.withOpacity(0.2),
               trackHeight: 3,
               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
             ),
@@ -643,7 +643,7 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
             '${(value * 100).round()}',
             style: TextStyle(
               color: value != 0
-                  ? AppColors.primary
+                  ? context.accentColor
                   : Colors.white.withOpacity(0.5),
               fontSize: 12,
               fontWeight: value != 0 ? FontWeight.w600 : FontWeight.normal,

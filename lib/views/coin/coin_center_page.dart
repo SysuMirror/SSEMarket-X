@@ -65,7 +65,7 @@ class _CoinCenterPageState extends State<CoinCenterPage> {
       ),
       body: RefreshIndicator(
         onRefresh: _load,
-        color: AppColors.primary,
+        color: context.accentColor,
         child: _loading
             ? ListView(
                 padding: const EdgeInsets.all(16),

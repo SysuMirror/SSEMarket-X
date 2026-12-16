@@ -133,7 +133,7 @@ class _TeacherDropdownState extends State<TeacherDropdown> {
                                 vertical: 10,
                               ),
                               color: isSelected
-                                  ? AppColors.primary.withOpacity(0.08)
+                                  ? context.accentColor.withOpacity(0.08)
                                   : null,
                               child: Row(
                                 children: [
@@ -143,7 +143,7 @@ class _TeacherDropdownState extends State<TeacherDropdown> {
                                       style: TextStyle(
                                         fontSize: 14,
                                         color: isSelected
-                                            ? AppColors.primary
+                                            ? context.accentColor
                                             : context.textPrimaryColor,
                                         fontWeight: isSelected
                                             ? FontWeight.w500
@@ -214,7 +214,7 @@ class _TeacherDropdownState extends State<TeacherDropdown> {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
             color: hasValue || _isOpen
-                ? AppColors.primary
+                ? context.accentColor
                 : context.backgroundColor,
             borderRadius: BorderRadius.circular(16),
           ),

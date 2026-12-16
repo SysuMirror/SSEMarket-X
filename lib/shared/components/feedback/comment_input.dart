@@ -320,7 +320,7 @@ class _CommentInputState extends State<CommentInput> {
                           icon: const Icon(Icons.emoji_emotions_outlined,
                               size: 16),
                           color: _kaomojiOverlay != null
-                              ? AppColors.primary
+                              ? context.accentColor
                               : context.textSecondaryColor,
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(),
@@ -334,7 +334,7 @@ class _CommentInputState extends State<CommentInput> {
                         decoration: BoxDecoration(
                           color: _controller.text.trim().isEmpty
                               ? context.textSecondaryColor.withAlpha(100)
-                              : AppColors.primary,
+                              : context.accentColor,
                           borderRadius: BorderRadius.circular(16),
                           boxShadow: [
                             BoxShadow(
@@ -496,7 +496,7 @@ class _CommentInputState extends State<CommentInput> {
         child: IconButton(
           onPressed: onPressed,
           icon: Icon(icon, size: 16),
-          color: isActive ? AppColors.primary : context.textSecondaryColor,
+          color: isActive ? context.accentColor : context.textSecondaryColor,
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints(),
         ),
@@ -627,7 +627,7 @@ class _CommentInputState extends State<CommentInput> {
                 ),
                 code: TextStyle(
                   fontSize: 13,
-                  color: AppColors.primary,
+                  color: context.accentColor,
                   backgroundColor: context.backgroundColor,
                 ),
               ),
