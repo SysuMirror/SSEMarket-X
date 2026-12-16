@@ -182,8 +182,8 @@ String formatRedbookCount(int count) {
   return '${_compactUnit(count / 100000000)}亿';
 }
 
-/// 根据帖子 id（无 id 时回退标题+创建时间）计算稳定的渐变种子。
-int redbookGradientSeed(PostModel post) {
+/// 根据帖子 id（无 id 时回退标题+创建时间）计算稳定的封面配色种子。
+int redbookCoverSeed(PostModel post) {
   final key = post.id > 0 ? '${post.id}' : '${post.title}|${post.createdAt}';
   var hash = 0x811c9dc5;
   for (final unit in key.codeUnits) {
@@ -193,26 +193,21 @@ int redbookGradientSeed(PostModel post) {
   return hash & 0x7FFFFFFF;
 }
 
-/// 无图文字封面的配色对（与主题强调色混合后使用）。
-const List<List<Color>> _coverTones = <List<Color>>[
-  <Color>[Color(0xFF7C3AED), Color(0xFFEC4899)],
-  <Color>[Color(0xFFF59E0B), Color(0xFFEF4444)],
-  <Color>[Color(0xFF06B6D4), Color(0xFF3B82F6)],
-  <Color>[Color(0xFF10B981), Color(0xFF14B8A6)],
+/// 无图文字封面的纯色卡配色：浅色底 + 同色系深墨字，小清新风格，按种子稳定分配。
+const List<({Color background, Color ink})> _coverPalette =
+    <({Color background, Color ink})>[
+  (background: Color(0xFFCDEFE3), ink: Color(0xFF1E4D3F)), // 薄荷
+  (background: Color(0xFFCFE3F9), ink: Color(0xFF1D3F5C)), // 天空
+  (background: Color(0xFFFBE8B8), ink: Color(0xFF5C4720)), // 奶黄
+  (background: Color(0xFFFBD5DC), ink: Color(0xFF6A2C3A)), // 樱花
+  (background: Color(0xFFE3DAF8), ink: Color(0xFF3F3269)), // 薰衣草
+  (background: Color(0xFFFDD9C4), ink: Color(0xFF6A3A22)), // 蜜桃
+  (background: Color(0xFFE0F0C3), ink: Color(0xFF3F5520)), // 青柠
+  (background: Color(0xFFD9E3EC), ink: Color(0xFF2E3F4E)), // 雾蓝
+  (background: Color(0xFFF4E9D8), ink: Color(0xFF56442F)), // 奶油
+  (background: Color(0xFFCDEDEA), ink: Color(0xFF1C4A46)), // 薄荷青
 ];
 
-/// 由主题强调色、明暗模式与渐变种子生成文字封面渐变色（确定性）。
-List<Color> redbookCoverGradient({
-  required Color accent,
-  required bool isDark,
-  required int seed,
-}) {
-  final pair = _coverTones[seed % _coverTones.length];
-  final base = isDark ? const Color(0xFF0F172A) : const Color(0xFFFFFFFF);
-  Color mix(Color tone) {
-    final blended = Color.lerp(accent, tone, isDark ? 0.55 : 0.72)!;
-    return isDark ? Color.lerp(blended, base, 0.35)! : blended;
-  }
-
-  return <Color>[mix(pair[0]), mix(pair[1])];
-}
+/// 由配色种子取文字封面的纯色底与文字墨色（确定性）。
+({Color background, Color ink}) redbookCoverTone(int seed) =>
+    _coverPalette[seed % _coverPalette.length];

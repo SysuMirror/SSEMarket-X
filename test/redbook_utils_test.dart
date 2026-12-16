@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sse_market_x/core/models/post_model.dart';
 import 'package:sse_market_x/views/home/redbook/redbook_utils.dart';
@@ -152,22 +151,22 @@ void main() {
     expect(formatRedbookCount(150000000), '1.5亿');
   });
 
-  test('redbookGradientSeed 与文字封面渐变确定性', () {
+  test('redbookCoverSeed 与文字封面纯色配色确定性', () {
     final post = _post(id: 42);
-    final seed = redbookGradientSeed(post);
-    expect(seed, redbookGradientSeed(_post(id: 42)));
+    final seed = redbookCoverSeed(post);
+    expect(seed, redbookCoverSeed(_post(id: 42)));
     expect(seed, greaterThanOrEqualTo(0));
-    expect(redbookGradientSeed(_post(id: 43)), isNot(seed));
+    expect(redbookCoverSeed(_post(id: 43)), isNot(seed));
 
-    const accent = Color(0xFF007DFF);
-    final lightA =
-        redbookCoverGradient(accent: accent, isDark: false, seed: seed);
-    final lightB =
-        redbookCoverGradient(accent: accent, isDark: false, seed: seed);
-    final dark = redbookCoverGradient(accent: accent, isDark: true, seed: seed);
-    expect(lightA.length, 2);
-    expect(lightA, lightB);
-    expect(dark.length, 2);
-    expect(dark, isNot(lightA));
+    final tone = redbookCoverTone(seed);
+    expect(tone, redbookCoverTone(seed));
+    expect(tone.background, isNot(tone.ink));
+    // 墨色要明显深于底色，保证小清新浅底上的可读性。
+    expect(tone.ink.computeLuminance(), lessThan(tone.background.computeLuminance()));
+    // 不同种子应分散到多种纯色底。
+    final backgrounds = {
+      for (var i = 0; i < 20; i++) redbookCoverTone(i).background,
+    };
+    expect(backgrounds.length, greaterThanOrEqualTo(4));
   });
 }

@@ -107,39 +107,22 @@ class RedbookPostCard extends StatelessWidget {
   }
 
   Widget _buildTextCover(BuildContext context, RedbookCoverMeta meta) {
-    final colors = redbookCoverGradient(
-      accent: context.accentColor,
-      isDark: context.isDark,
-      seed: redbookGradientSeed(post),
-    );
+    final tone = redbookCoverTone(redbookCoverSeed(post));
     final text = meta.coverText;
     return Container(
       alignment: Alignment.center,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: colors,
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      decoration: BoxDecoration(color: tone.background),
       child: Text(
         text,
         maxLines: 3,
         overflow: TextOverflow.ellipsis,
         textAlign: TextAlign.center,
         style: TextStyle(
-          color: Colors.white,
+          color: tone.ink,
           fontSize: text.length <= 12 ? 19 : 16,
           fontWeight: FontWeight.w700,
-          height: 1.35,
-          shadows: [
-            Shadow(
-              color: Colors.black.withOpacity(0.18),
-              blurRadius: 6,
-              offset: const Offset(0, 1),
-            ),
-          ],
+          height: 1.4,
         ),
       ),
     );
