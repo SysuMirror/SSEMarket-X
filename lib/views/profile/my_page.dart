@@ -615,7 +615,7 @@ class _MyPageState extends State<MyPage> {
               ),
               Divider(
                 height: 18,
-                color: context.dividerColor.withValues(alpha: 0.4),
+                color: context.dividerColor.withOpacity(0.4),
               ),
               InkWell(
                 onTap: () {

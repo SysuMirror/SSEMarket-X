@@ -283,13 +283,13 @@ class _ThemeRepositoryPageState extends State<ThemeRepositoryPage> {
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
                 borderSide: BorderSide(
-                  color: context.dividerColor.withValues(alpha: 0.5),
+                  color: context.dividerColor.withOpacity(0.5),
                 ),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
                 borderSide: BorderSide(
-                  color: context.dividerColor.withValues(alpha: 0.5),
+                  color: context.dividerColor.withOpacity(0.5),
                 ),
               ),
               focusedBorder: OutlineInputBorder(
@@ -318,7 +318,7 @@ class _ThemeRepositoryPageState extends State<ThemeRepositoryPage> {
                   width: 1,
                   height: 16,
                   margin: const EdgeInsets.symmetric(horizontal: 8),
-                  color: context.dividerColor.withValues(alpha: 0.6),
+                  color: context.dividerColor.withOpacity(0.6),
                 ),
                 _filterChip(
                   '全部',
@@ -357,7 +357,7 @@ class _ThemeRepositoryPageState extends State<ThemeRepositoryPage> {
           border: Border.all(
             color: selected
                 ? context.accentColor
-                : context.dividerColor.withValues(alpha: 0.5),
+                : context.dividerColor.withOpacity(0.5),
           ),
         ),
         child: Text(

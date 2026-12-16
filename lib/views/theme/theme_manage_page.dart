@@ -500,13 +500,13 @@ class _ThemeManagePageState extends State<ThemeManagePage> {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected
-                ? context.accentColor.withValues(alpha: 0.12)
+                ? context.accentColor.withOpacity(0.12)
                 : context.surfaceColor,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: selected
                   ? context.accentColor
-                  : context.dividerColor.withValues(alpha: 0.5),
+                  : context.dividerColor.withOpacity(0.5),
               width: selected ? 1.4 : 1,
             ),
           ),
@@ -737,7 +737,7 @@ class _ThemeManagePageState extends State<ThemeManagePage> {
             decoration: BoxDecoration(
               color: skin.isPublic
                   ? context.accentColor
-                  : context.dividerColor.withValues(alpha: 0.8),
+                  : context.dividerColor.withOpacity(0.8),
               borderRadius: BorderRadius.circular(999),
             ),
             child: Container(
@@ -768,7 +768,7 @@ class _ThemeManagePageState extends State<ThemeManagePage> {
           Divider(
             height: 1,
             indent: 48,
-            color: context.dividerColor.withValues(alpha: 0.5),
+            color: context.dividerColor.withOpacity(0.5),
           ),
           _navTile(
             icon: Icons.qr_code_2_rounded,

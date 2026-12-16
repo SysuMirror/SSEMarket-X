@@ -27,7 +27,7 @@ class ThemeCard extends StatelessWidget {
         color: context.surfaceColor,
         borderRadius: BorderRadius.circular(12),
         border: borderColor == null
-            ? Border.all(color: context.dividerColor.withValues(alpha: 0.4))
+            ? Border.all(color: context.dividerColor.withOpacity(0.4))
             : Border.all(color: borderColor!, width: 1.4),
       ),
       child: child,
@@ -47,7 +47,7 @@ class ThemePill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: color.withOpacity(0.12),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
@@ -84,7 +84,7 @@ class PaletteDots extends StatelessWidget {
             color: color,
             shape: BoxShape.circle,
             border: Border.all(
-              color: context.dividerColor.withValues(alpha: 0.8),
+              color: context.dividerColor.withOpacity(0.8),
               width: 1,
             ),
           ),
@@ -145,7 +145,7 @@ class ThemeActionButton extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 minimumSize: const Size(0, 32),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                side: BorderSide(color: color.withValues(alpha: 0.4)),
+                side: BorderSide(color: color.withOpacity(0.4)),
               ),
               child: Text(label, style: const TextStyle(fontSize: 12)),
             ),

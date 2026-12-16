@@ -429,7 +429,7 @@ class _ThemeEditorPageState extends State<ThemeEditorPage> {
                   enabled: !_submitting,
                   onPick: () => _pickAndUpload(mobile: false),
                 ),
-                Divider(height: 20, color: context.dividerColor.withValues(alpha: 0.5)),
+                Divider(height: 20, color: context.dividerColor.withOpacity(0.5)),
                 Row(
                   children: [
                     Expanded(
@@ -687,13 +687,13 @@ class _PresetChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
             color: selected
-                ? context.accentColor.withValues(alpha: 0.1)
+                ? context.accentColor.withOpacity(0.1)
                 : context.backgroundColor,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: selected
                   ? context.accentColor
-                  : context.dividerColor.withValues(alpha: 0.6),
+                  : context.dividerColor.withOpacity(0.6),
               width: selected ? 1.4 : 1,
             ),
           ),
