@@ -83,8 +83,6 @@ class _IndexPageState extends State<IndexPage>
   late final Animation<Offset> _tabSlideAnimation;
   int? _selectedPostId; // For desktop 3-column layout
   PostModel? _selectedPost; // Store selected post model for init data
-  int?
-      _currentDetailPostId; // Track current post in detail panel (Legacy, can be removed but kept for compatibility if needed)
   int? _currentDetailProductId; // Track current product in detail panel
   UserModel? _selectedChatUser; // Track selected user for chat detail
 
@@ -1132,7 +1130,6 @@ class _IndexPageState extends State<IndexPage>
             if (isInitialRoute) {
               setState(() {
                 _selectedPostId = null;
-                _currentDetailPostId = null;
                 _currentDetailProductId = null;
                 _selectedChatUser = null;
                 _detailContentType = DetailContentType.placeholder;

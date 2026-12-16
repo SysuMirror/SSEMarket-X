@@ -225,7 +225,6 @@ class SettingsListGroup extends StatelessWidget {
 }
 
 extension _SettingsListItemContext on BuildContext {
-  Color get backgroundColor => Theme.of(this).scaffoldBackgroundColor;
   Color get surfaceColor => Theme.of(this).brightness == Brightness.dark
       ? const Color(0xFF1E1E1E)
       : Colors.white;

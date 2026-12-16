@@ -16,15 +16,13 @@ class _ChatItem {
   String label;
   bool done;
   String? runId;
-  bool collapsed;
+  bool collapsed = true;
 
   _ChatItem({
     required this.kind,
     required this.text,
     this.label = '',
     this.done = true,
-    this.runId,
-    this.collapsed = true,
   });
 }
 
