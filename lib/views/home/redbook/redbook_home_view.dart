@@ -4,33 +4,39 @@ import 'package:sse_market_x/core/models/post_model.dart';
 import 'package:sse_market_x/core/services/browse_history_service.dart';
 import 'package:sse_market_x/core/services/storage_service.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
+import 'package:sse_market_x/views/home/redbook/redbook_cover_summary.dart';
 import 'package:sse_market_x/views/home/redbook/redbook_post_card.dart';
 import 'package:sse_market_x/views/home/redbook/redbook_utils.dart';
 import 'package:sse_market_x/views/post/post_detail_page.dart';
 import 'package:sse_market_x/views/profile/user_profile_page.dart';
 
 /// 小红书风格首页信息流的数据页签。
-/// 与极简首页的请求参数保持一致：最新走主页时间流，热门按点赞排序，精华走「精华帖」分区。
-enum _RedbookTab {
-  latest('最新', '主页', 'time_desc'),
-  hot('热门', '主页', 'like_desc'),
-  featured('精华', '精华帖', 'time_desc');
-
+/// 与极简首页的请求参数保持一致：最新走当前分区时间流，热门按点赞排序，精华走「精华帖」分区。
+class _RedbookTab {
   const _RedbookTab(this.label, this.partition, this.orderBy);
 
   final String label;
   final String partition;
   final String orderBy;
+
+  static const latest = _RedbookTab('最新', '主页', 'time_desc');
+  static const hot = _RedbookTab('热门', '主页', 'like_desc');
+  static const featured = _RedbookTab('精华', '精华帖', 'time_desc');
 }
 
-/// 小红书风格首页：头部标题 + 最新/热门/精华页签 + 瀑布流卡片列表。
+/// 小红书风格首页：对齐 Web `RedbookHomeView.vue` 的头部（标题 + 页签）与瀑布流卡片。
+/// 顶部工具栏与分区标签由 HomePage 的公共头部提供。
 class RedbookHomeView extends StatefulWidget {
   final ApiService apiService;
   final Function(int postId)? onPostTap;
 
+  /// API 分区名（如「主页」「学习交流」）。
+  final String partition;
+
   const RedbookHomeView({
     super.key,
     required this.apiService,
+    this.partition = '主页',
     this.onPostTap,
   });
 
@@ -39,23 +45,34 @@ class RedbookHomeView extends StatefulWidget {
 }
 
 class _RedbookHomeViewState extends State<RedbookHomeView> {
-  static const int _pageSize = 10;
-  static const double _columnGap = 10;
+  static const int _pageSize = 15;
+  static const double _maxWidth = 1180;
 
   final ScrollController _scrollController = ScrollController();
-  _RedbookTab _tab = _RedbookTab.latest;
+  final RedbookCoverSummary _summary = RedbookCoverSummary.instance;
+  late final List<_RedbookTab> _tabs;
+  late _RedbookTab _tab;
+  List<PostModel> _pinned = <PostModel>[];
   List<PostModel> _posts = <PostModel>[];
-  String _feedMode = 'time';
-  bool _hasMore = true;
+  int _offset = 0;
+  bool _hasMore = false;
   bool _loading = false;
-  bool _isRefreshing = false;
   bool _hasLoadedOnce = false;
   String? _error;
+  String? _loadMoreError;
   int _requestId = 0;
 
   @override
   void initState() {
     super.initState();
+    _tabs = widget.partition == '主页'
+        ? const [_RedbookTab.latest, _RedbookTab.hot, _RedbookTab.featured]
+        : <_RedbookTab>[
+            _RedbookTab('最新', widget.partition, 'time_desc'),
+            _RedbookTab('热门', widget.partition, 'like_desc'),
+          ];
+    _tab = _tabs.first;
+    _summary.addListener(_onSummaryChanged);
     _scrollController.addListener(_handleScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _load(refresh: true);
@@ -64,21 +81,30 @@ class _RedbookHomeViewState extends State<RedbookHomeView> {
 
   @override
   void dispose() {
+    _summary.removeListener(_onSummaryChanged);
     _scrollController.removeListener(_handleScroll);
     _scrollController.dispose();
     super.dispose();
   }
 
-  double _horizontalPadding(double width) => width >= 800 ? 24 : 12;
+  void _onSummaryChanged() {
+    if (mounted) setState(() {});
+  }
+
+  double _horizontalPadding(double width) => width <= 680 ? 12 : 24;
 
   double _bottomPadding(BuildContext context) =>
       kBottomNavigationBarHeight + MediaQuery.of(context).padding.bottom + 12;
 
+  List<PostModel> get _allPosts => <PostModel>[..._pinned, ..._posts];
+
   void _handleScroll() {
-    if (_loading || !_hasMore || _posts.isEmpty) return;
+    if (_loading || !_hasMore || _loadMoreError != null || _posts.isEmpty) {
+      return;
+    }
     if (!_scrollController.hasClients) return;
     final position = _scrollController.position;
-    if (position.maxScrollExtent - position.pixels <= 400) {
+    if (position.maxScrollExtent - position.pixels <= 700) {
       _load(refresh: false);
     }
   }
@@ -88,13 +114,24 @@ class _RedbookHomeViewState extends State<RedbookHomeView> {
     if (_scrollController.hasClients) _scrollController.jumpTo(0);
     setState(() {
       _tab = tab;
+      _pinned = <PostModel>[];
       _posts = <PostModel>[];
-      _feedMode = 'time';
-      _hasMore = true;
+      _offset = 0;
+      _hasMore = false;
       _hasLoadedOnce = false;
       _error = null;
+      _loadMoreError = null;
     });
     _load(refresh: true);
+  }
+
+  void _requestCoverSummaries() {
+    for (final post in _allPosts) {
+      final meta = redbookCoverMeta(post);
+      if (meta.images.isEmpty && meta.plain.length >= 12) {
+        _summary.request(post.id, meta.plain);
+      }
+    }
   }
 
   /// 拉取帖子：refresh 为 true 时重置为第一页（初始化/切换页签/下拉刷新），
@@ -103,12 +140,12 @@ class _RedbookHomeViewState extends State<RedbookHomeView> {
     if (!refresh && (_loading || !_hasMore)) return;
     final requestId = ++_requestId;
     final requestTab = _tab;
-    final requestOffset = refresh ? 0 : _posts.length;
+    final requestOffset = refresh ? 0 : _offset;
 
     setState(() {
       _loading = true;
-      _isRefreshing = refresh;
       _error = null;
+      _loadMoreError = null;
     });
 
     try {
@@ -125,25 +162,41 @@ class _RedbookHomeViewState extends State<RedbookHomeView> {
       final feed = await widget.apiService.getPostsFeed(params);
       if (!mounted || requestId != _requestId || requestTab != _tab) return;
       setState(() {
-        _posts = refresh
-            ? List<PostModel>.of(feed.posts)
-            : <PostModel>[..._posts, ...feed.posts];
-        _feedMode = feed.feedMode;
+        if (refresh) {
+          _summary.resetBudget();
+          _pinned = requestTab.partition == '精华帖'
+              ? <PostModel>[]
+              : List<PostModel>.of(feed.pinned);
+          _posts = List<PostModel>.of(feed.posts);
+          _offset = 0;
+        } else {
+          _posts = <PostModel>[..._posts, ...feed.posts];
+        }
+        _offset += feed.posts.length;
         _hasMore = feed.posts.length >= _pageSize;
         _hasLoadedOnce = true;
         _loading = false;
-        _isRefreshing = false;
       });
+      _requestCoverSummaries();
     } catch (e) {
       if (!mounted || requestId != _requestId || requestTab != _tab) return;
       setState(() {
         _loading = false;
-        _isRefreshing = false;
-        if (_posts.isEmpty) {
-          _error = '加载失败，请检查网络后重试';
+        if (refresh) {
+          _error = '内容加载失败，请稍后重试。';
+        } else {
+          _loadMoreError = '加载失败，点击重试';
         }
       });
     }
+  }
+
+  void _onDeleted(PostModel post) {
+    setState(() {
+      _posts.removeWhere((p) => p.id == post.id);
+      _pinned.removeWhere((p) => p.id == post.id);
+      _offset = _offset > 0 ? _offset - 1 : 0;
+    });
   }
 
   Future<void> _openPost(PostModel post) async {
@@ -165,6 +218,8 @@ class _RedbookHomeViewState extends State<RedbookHomeView> {
       viewCount: post.viewCount,
       userScore: post.userScore,
       userIdentity: post.userIdentity,
+      userTitle: post.userTitle,
+      isAnonymous: post.isAnonymous,
       isLiked: post.isLiked,
       isSaved: post.isSaved,
       rating: post.rating,
@@ -173,6 +228,10 @@ class _RedbookHomeViewState extends State<RedbookHomeView> {
       heat: post.heat,
       coinCount: post.coinCount,
       myCoins: post.myCoins,
+      isPrivate: post.isPrivate,
+      isPinned: post.isPinned,
+      isOwner: post.isOwner,
+      photos: post.photos,
     );
     BrowseHistoryService().addPostHistory(postWithPartition);
 
@@ -191,9 +250,7 @@ class _RedbookHomeViewState extends State<RedbookHomeView> {
     );
     if (!mounted || result == null) return;
     if (result['deleted'] == true) {
-      setState(() {
-        _posts.removeWhere((p) => p.id == post.id);
-      });
+      _onDeleted(post);
     } else {
       final newIsLiked = result['isLiked'] as bool?;
       final newLikeCount = result['likeCount'] as int?;
@@ -227,178 +284,142 @@ class _RedbookHomeViewState extends State<RedbookHomeView> {
   Widget build(BuildContext context) {
     return ColoredBox(
       color: context.backgroundColor,
-      child: Column(
-        children: [
-          _buildHeader(context),
-          Expanded(
-            child: RefreshIndicator(
-              color: context.accentColor,
-              onRefresh: () => _load(refresh: true),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final width = constraints.maxWidth;
-                  if (_error != null && _posts.isEmpty) {
-                    return _buildErrorState(
-                        context, width, constraints.maxHeight);
-                  }
-                  if (!_hasLoadedOnce && _posts.isEmpty) {
-                    return _buildSkeleton(context, width);
-                  }
-                  if (_posts.isEmpty) {
-                    return _buildEmptyState(
-                        context, width, constraints.maxHeight);
-                  }
-                  return _buildFeed(context, width);
-                },
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeader(BuildContext context) {
-    final width = MediaQuery.of(context).size.width;
-    final hPad = _horizontalPadding(width);
-    final topPad = MediaQuery.of(context).padding.top;
-    final showRecommend =
-        _tab == _RedbookTab.latest && _feedMode == 'recommend';
-
-    return Container(
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        border: Border(
-          bottom: BorderSide(
-            color: context.dividerColor.withOpacity(0.3),
-            width: 0.5,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _maxWidth),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth;
+              return Column(
+                children: [
+                  _buildHeader(context, width),
+                  Expanded(
+                    child: RefreshIndicator(
+                      color: context.accentColor,
+                      onRefresh: () => _load(refresh: true),
+                      child: _buildBody(context, width),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
-      padding: EdgeInsets.fromLTRB(hPad, topPad + 12, hPad, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '发现集市',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1.2,
-              color: context.accentColor,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Text(
-                  '今天看点有意思的',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    height: 1.25,
-                    color: context.textPrimaryColor,
-                  ),
-                ),
-              ),
-              if (showRecommend) ...[
-                const SizedBox(width: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: context.accentColor.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.auto_awesome,
-                        size: 12,
-                        color: context.accentColor,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        '为你推荐',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: context.accentColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+    );
+  }
+
+  Widget _buildHeader(BuildContext context, double width) {
+    final hPad = _horizontalPadding(width);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(hPad, 10, hPad, 12),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < _tabs.length; i++) ...[
+              if (i > 0) const SizedBox(width: 16),
+              _buildTab(context, _tabs[i]),
             ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              for (final tab in _RedbookTab.values) ...[
-                _buildTabChip(context, tab),
-                const SizedBox(width: 8),
-              ],
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildTabChip(BuildContext context, _RedbookTab tab) {
+  Widget _buildTab(BuildContext context, _RedbookTab tab) {
     final active = _tab == tab;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _onTabTap(tab),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: BoxDecoration(
-          color: active ? context.accentColor : context.backgroundColor,
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Text(
-          tab.label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-            color: active ? Colors.white : context.textSecondaryColor,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Container(
+          padding: const EdgeInsets.only(bottom: 4),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: active ? context.accentColor : Colors.transparent,
+                width: 2,
+              ),
+            ),
+          ),
+          child: Text(
+            tab.label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: active
+                  ? context.textPrimaryColor
+                  : context.textSecondaryColor,
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildFeed(BuildContext context, double width) {
-    final hPad = _horizontalPadding(width);
-    final columnCount = redbookColumnCount(width);
-    final columnWidth =
-        (width - hPad * 2 - _columnGap * (columnCount - 1)) / columnCount;
-    final metas = <RedbookCoverMeta>[
-      for (final post in _posts) redbookCoverMeta(post),
-    ];
-    final columns = distributeRedbookColumns<int>(
-      List<int>.generate(_posts.length, (i) => i),
-      columnCount,
-      (i) => estimateRedbookCardHeight(metas[i], columnWidth: columnWidth),
+  Widget _buildBody(BuildContext context, double width) {
+    if (_error != null && _posts.isEmpty && _pinned.isEmpty) {
+      return _buildStateScroll(context, _error!);
+    }
+    if (!_hasLoadedOnce && _posts.isEmpty && _pinned.isEmpty) {
+      return _buildSkeleton(context, width);
+    }
+    if (_posts.isEmpty && _pinned.isEmpty) {
+      return _buildStateScroll(context, '还没有内容，去发布第一条吧。');
+    }
+    return _buildFeed(context, width);
+  }
+
+  Widget _buildStateScroll(BuildContext context, String text) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: SizedBox(
+            height: constraints.maxHeight,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Text(
+                  text,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: context.textSecondaryColor,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
-    final showViews = width >= 600;
+  }
+
+  Widget _buildFeed(BuildContext context, double width) {
+    final compact = width <= 680;
+    final hPad = _horizontalPadding(width);
+    final gap = compact ? 9.0 : 16.0;
+    final columnCount = redbookColumnCount(width);
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final posts = _allPosts;
+    final metas = <int, RedbookCoverMeta>{
+      for (final post in posts) post.id: redbookCoverMeta(post),
+    };
+    final columns = distributeRedbookColumns<PostModel>(
+      posts,
+      columnCount,
+      (post) => redbookCardWeight(metas[post.id]!),
+    );
 
     return SingleChildScrollView(
       controller: _scrollController,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(
-        hPad,
-        12,
-        hPad,
-        _bottomPadding(context),
-      ),
+      padding: EdgeInsets.fromLTRB(hPad, 2, hPad, _bottomPadding(context)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -406,20 +427,30 @@ class _RedbookHomeViewState extends State<RedbookHomeView> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (var c = 0; c < columns.length; c++) ...[
-                if (c > 0) const SizedBox(width: _columnGap),
+                if (c > 0) SizedBox(width: gap),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final index in columns[c])
+                      for (final post in columns[c])
                         Padding(
-                          padding: const EdgeInsets.only(bottom: _columnGap),
-                          child: RedbookPostCard(
-                            key: ValueKey<int>(_posts[index].id),
-                            post: _posts[index],
-                            showViews: showViews,
-                            onTap: () => _openPost(_posts[index]),
-                            onAvatarTap: () => _openAuthor(_posts[index]),
+                          padding: EdgeInsets.only(bottom: gap),
+                          child: Builder(
+                            builder: (context) {
+                              final meta = metas[post.id]!;
+                              final ai = _summary.summaryFor(post.id);
+                              return RedbookPostCard(
+                                key: ValueKey<int>(post.id),
+                                post: post,
+                                apiService: widget.apiService,
+                                showViews: screenWidth > 520,
+                                coverPhrase: ai.isNotEmpty ? ai : meta.coverText,
+                                onTap: () => _openPost(post),
+                                onAvatarTap: () => _openAuthor(post),
+                                onPinChange: () => _load(refresh: true),
+                                onDeleted: _onDeleted,
+                              );
+                            },
                           ),
                         ),
                     ],
@@ -428,150 +459,123 @@ class _RedbookHomeViewState extends State<RedbookHomeView> {
               ],
             ],
           ),
-          if (_loading && !_isRefreshing && _hasLoadedOnce)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              child: Center(
-                child: SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: context.accentColor,
-                  ),
-                ),
-              ),
-            )
-          else if (!_hasMore && _posts.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Center(
-                child: Text(
-                  '没有更多了',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: context.textTertiaryColor,
-                  ),
-                ),
-              ),
-            ),
+          _buildLoadMore(context),
         ],
       ),
     );
   }
 
+  Widget _buildLoadMore(BuildContext context) {
+    final muted = context.textSecondaryColor;
+    Widget button(String label, VoidCallback? onTap) {
+      return OutlinedButton(
+        onPressed: onTap,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: muted,
+          side: BorderSide(color: context.dividerColor),
+          shape: const StadiumBorder(),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 9),
+          minimumSize: const Size(0, 0),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+        ),
+        child: Text(label),
+      );
+    }
+
+    Widget child;
+    if (_loadMoreError != null) {
+      child = button('加载失败，点击重试', () => _load(refresh: false));
+    } else if (_hasMore) {
+      child = button(
+        _loading ? '加载中…' : '加载更多',
+        _loading ? null : () => _load(refresh: false),
+      );
+    } else if (_hasLoadedOnce && _posts.isNotEmpty) {
+      child = Text(
+        '已经到底了',
+        style: TextStyle(fontSize: 11, color: muted),
+      );
+    } else {
+      child = const SizedBox.shrink();
+    }
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 90),
+      child: Center(child: child),
+    );
+  }
+
   Widget _buildSkeleton(BuildContext context, double width) {
+    final compact = width <= 680;
     final hPad = _horizontalPadding(width);
+    final gap = compact ? 9.0 : 16.0;
     final columnCount = redbookColumnCount(width);
-    final columnWidth =
-        (width - hPad * 2 - _columnGap * (columnCount - 1)) / columnCount;
-    final heights = <double>[
-      columnWidth + 86,
-      columnWidth / kRedbookTextCoverAspect + 86,
-      columnWidth + 102,
-      columnWidth / kRedbookTextCoverAspect + 96,
-    ];
-    final color = context.dividerColor.withOpacity(0.35);
-    final radius = BorderRadius.circular(context.cardRadius);
+    final radius = compact ? 12.0 : 14.0;
+    final barColor = context.isDark
+        ? const Color(0xFF232833)
+        : const Color(0xFFEEF0F4);
+    final borderColor =
+        context.isDark ? Colors.white.withOpacity(0.16) : const Color(0x240F172A);
+
+    Widget bar(double fraction) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: FractionallySizedBox(
+            alignment: Alignment.centerLeft,
+            widthFactor: fraction,
+            child: Container(
+              height: 10,
+              decoration: BoxDecoration(
+                color: barColor,
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
+          ),
+        );
+
+    Widget card() => Container(
+          decoration: BoxDecoration(
+            color: context.surfaceColor,
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(color: borderColor, width: 1),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AspectRatio(
+                aspectRatio: 4 / 3.8,
+                child: ColoredBox(color: barColor),
+              ),
+              const SizedBox(height: 12),
+              bar(0.75),
+              const SizedBox(height: 10),
+              bar(0.55),
+              const SizedBox(height: 14),
+            ],
+          ),
+        );
 
     return SingleChildScrollView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(hPad, 12, hPad, _bottomPadding(context)),
+      physics: const NeverScrollableScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(hPad, 2, hPad, _bottomPadding(context)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (var c = 0; c < columnCount; c++) ...[
-            if (c > 0) const SizedBox(width: _columnGap),
+            if (c > 0) SizedBox(width: gap),
             Expanded(
               child: Column(
                 children: [
-                  for (var i = 0; i < 4; i++)
+                  for (var i = 0; i < 2; i++)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: _columnGap),
-                      child: Container(
-                        height: heights[(i + c) % heights.length],
-                        decoration: BoxDecoration(
-                          color: color,
-                          borderRadius: radius,
-                        ),
-                      ),
+                      padding: EdgeInsets.only(bottom: gap),
+                      child: card(),
                     ),
                 ],
               ),
             ),
           ],
         ],
-      ),
-    );
-  }
-
-  Widget _buildErrorState(BuildContext context, double width, double height) {
-    final hPad = _horizontalPadding(width);
-    return SingleChildScrollView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 12),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minHeight: height > 24 ? height - 24 : 0,
-        ),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.cloud_off_rounded,
-                size: 36,
-                color: context.textTertiaryColor,
-              ),
-              const SizedBox(height: 10),
-              Text(
-                _error ?? '加载失败',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: context.textSecondaryColor,
-                ),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: () => _load(refresh: true),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: context.accentColor,
-                  side: BorderSide(
-                    color: context.accentColor.withOpacity(0.5),
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                ),
-                child: const Text('重试'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEmptyState(BuildContext context, double width, double height) {
-    final hPad = _horizontalPadding(width);
-    return SingleChildScrollView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 12),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minHeight: height > 24 ? height - 24 : 0,
-        ),
-        child: Center(
-          child: Text(
-            '这里还没有内容，下拉刷新试试',
-            style: TextStyle(
-              fontSize: 13,
-              color: context.textTertiaryColor,
-            ),
-          ),
-        ),
       ),
     );
   }

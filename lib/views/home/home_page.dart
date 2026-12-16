@@ -148,6 +148,12 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
   String get _currentDisplayPartition =>
       _displayPartitions[_currentPartitionIndex];
 
+  /// 当前是否为小红书风格首页。
+  bool get _isRedbookMode => SkinService().homeStyle == HomeStyle.redbook;
+
+  /// 递增后以新 key 重建 RedbookHomeView，触发重新加载。
+  int _redbookRefreshTick = 0;
+
   @override
   void initState() {
     super.initState();
@@ -197,7 +203,16 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Future<void> refresh() async {
+    if (_isRedbookMode) {
+      _reloadRedbook();
+      return;
+    }
     await _fetchPosts(refresh: true);
+  }
+
+  void _reloadRedbook() {
+    if (!mounted) return;
+    setState(() => _redbookRefreshTick++);
   }
 
   /// 静默后台刷新（不清空列表，检测新内容）
@@ -210,6 +225,8 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// - 用户正在往下看时不打断位置，只显示「N 条新内容」提示条。
   Future<void> _autoRefresh() async {
     if (!mounted || _autoRefreshing) return;
+    // 小红书风格下拉刷新即可，不参与极简列表的新帖轮询。
+    if (_isRedbookMode) return;
     final displayPartition = _currentDisplayPartition;
     // 打分/教师为独立嵌入页，各自有加载逻辑。
     if (displayPartition == '打分' || displayPartition == '教师') return;
@@ -490,6 +507,11 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void _onPartitionTap(String partition) {
     final index = _displayPartitions.indexOf(partition);
     if (index == -1 || index == _currentPartitionIndex) return;
+    if (_isRedbookMode) {
+      setState(() => _currentPartitionIndex = index);
+      _scrollToTab(partition);
+      return;
+    }
     // 点击分区标签时直接切换到目标页，避免动画滚动经过中间页造成不必要的渲染
     _pageController.jumpToPage(index);
   }
@@ -531,54 +553,81 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
       panelBuilder: (context, close) => MiniProgramPanel(onClose: close),
       // 头部 + 标签栏 + 列表作为一个整体：下拉时一起下移，
       // 小程序面板在下面像抽屉一样被拉开，展开后占满整屏。
-      child: isRedbook
-          ? RedbookHomeView(
-              apiService: widget.apiService,
-              onPostTap: LayoutConfig.of(context)?.onPostTap ?? widget.onPostTap,
-            )
-          : Column(
+      // 两种首页风格共用同一套头部（头像/在线人数/通讯录/日夜间切换/搜索/发帖/分区标签），
+      // 仅下方内容区不同：极简为 PageView 分区列表，小红书为瀑布流卡片。
+      child: Column(
         children: [
           _buildHeader(context),
           Expanded(
-            child: PageView.builder(
-              controller: _pageController,
-              onPageChanged: _onPageChanged,
-              itemCount: _displayPartitions.length,
-              itemBuilder: (context, index) {
-                final partition = _displayPartitions[index];
+            child: isRedbook
+                ? _buildRedbookBody(context)
+                : PageView.builder(
+                    controller: _pageController,
+                    onPageChanged: _onPageChanged,
+                    itemCount: _displayPartitions.length,
+                    itemBuilder: (context, index) {
+                      final partition = _displayPartitions[index];
 
-                // 打分分区：嵌入打分列表（新版 /auth/rating/*）
-                if (partition == '打分') {
-                  final layoutConfig = LayoutConfig.of(context);
-                  return ScorePage(
-                    apiService: widget.apiService,
-                    embedded: true,
-                    embeddedTopPadding: 0,
-                    onPostTap: layoutConfig?.onPostTap,
-                  );
-                }
+                      // 打分分区：嵌入打分列表（新版 /auth/rating/*）
+                      if (partition == '打分') {
+                        final layoutConfig = LayoutConfig.of(context);
+                        return ScorePage(
+                          apiService: widget.apiService,
+                          embedded: true,
+                          embeddedTopPadding: 0,
+                          onPostTap: layoutConfig?.onPostTap,
+                        );
+                      }
 
-                // 教师分区使用独立页面
-                if (partition == '教师') {
-                  final layoutConfig = LayoutConfig.of(context);
-                  final onPostTap = layoutConfig?.onPostTap ?? widget.onPostTap;
-                  return TeacherPage(
-                    apiService: widget.apiService,
-                    onPostTap: onPostTap,
-                    contentPadding: EdgeInsets.zero,
-                  );
-                }
+                      // 教师分区使用独立页面
+                      if (partition == '教师') {
+                        final layoutConfig = LayoutConfig.of(context);
+                        final onPostTap =
+                            layoutConfig?.onPostTap ?? widget.onPostTap;
+                        return TeacherPage(
+                          apiService: widget.apiService,
+                          onPostTap: onPostTap,
+                          contentPadding: EdgeInsets.zero,
+                        );
+                      }
 
-                final apiPartition =
-                    _displayToApiPartition[partition] ?? partition;
-                final state =
-                    _partitionStates[apiPartition] ?? _PartitionState();
-                return _buildPostList(state, partition, 0);
-              },
-            ),
+                      final apiPartition =
+                          _displayToApiPartition[partition] ?? partition;
+                      final state =
+                          _partitionStates[apiPartition] ?? _PartitionState();
+                      return _buildPostList(state, partition, 0);
+                    },
+                  ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildRedbookBody(BuildContext context) {
+    final layoutConfig = LayoutConfig.of(context);
+    final onPostTap = layoutConfig?.onPostTap ?? widget.onPostTap;
+    final partition = _currentDisplayPartition;
+    if (partition == '打分') {
+      return ScorePage(
+        apiService: widget.apiService,
+        embedded: true,
+        embeddedTopPadding: 0,
+        onPostTap: onPostTap,
+      );
+    }
+    if (partition == '教师') {
+      return TeacherPage(
+        apiService: widget.apiService,
+        onPostTap: onPostTap,
+        contentPadding: EdgeInsets.zero,
+      );
+    }
+    return RedbookHomeView(
+      key: ValueKey<String>('redbook-$partition-$_redbookRefreshTick'),
+      apiService: widget.apiService,
+      partition: _displayToApiPartition[partition] ?? partition,
+      onPostTap: onPostTap,
     );
   }
 
@@ -1073,7 +1122,7 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
         },
         // 移动端靠自动刷新/下拉手势，不再占用头部空间放刷新按钮。
         onRefreshTap:
-            showAvatar ? null : () => _fetchPosts(refresh: true),
+            showAvatar ? null : _refreshCurrentView,
         // 桌面端（Windows / Linux / 平板多栏）没有触摸下拉，补一个显式入口。
         onMiniProgramsTap: !showAvatar ? widget.onMiniProgramsPullDown : null,
         onXiaoQiuTap: widget.onXiaoQiuTap,
@@ -1089,9 +1138,17 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
           );
           // 如果发布成功，刷新当前分区
           if (result == true) {
-            _fetchPosts(refresh: true);
+            _refreshCurrentView();
           }
         },
     );
+  }
+
+  void _refreshCurrentView() {
+    if (_isRedbookMode) {
+      _reloadRedbook();
+    } else {
+      _fetchPosts(refresh: true);
+    }
   }
 }

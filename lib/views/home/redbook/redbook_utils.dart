@@ -1,28 +1,51 @@
+import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:ui' show Color;
 
 import 'package:sse_market_x/core/models/post_model.dart';
+import 'package:sse_market_x/core/utils/level_utils.dart';
 
-/// 小红书卡片无图时的默认封面文案。
+/// 无图帖封面文案完全为空时的兜底。
 const String kRedbookEmptyCoverText = '分享一篇帖子';
 
-/// 有图封面的宽高比（1:1 方形，稳定瀑布流估算高度）。
-const double kRedbookImageCoverAspect = 1.0;
-
-/// 无图文字封面的宽高比（4:3）。
+/// 无图文字封面固定宽高比（对齐 Web `.redbook-card__cover:has(.redbook-card__cover-text)`）。
 const double kRedbookTextCoverAspect = 4 / 3;
+
+/// 有图封面的候选宽高比（对齐 Web `coverAspect`，按帖子 ID 稳定变化）。
+const List<double> kRedbookImageCoverAspects = <double>[
+  3 / 3.8,
+  3 / 4,
+  3 / 4.2,
+];
+
+/// 文字封面渐变底色（对齐 Web `coverPalettes` 的 8 组浅色渐变）。
+const List<({Color from, Color to})> kRedbookCoverPalettes =
+    <({Color from, Color to})>[
+  (from: Color(0xFFFFF0F2), to: Color(0xFFFFE1E6)),
+  (from: Color(0xFFEEF5FF), to: Color(0xFFDCE9FF)),
+  (from: Color(0xFFEDF8F2), to: Color(0xFFDCEFE5)),
+  (from: Color(0xFFFFF7E8), to: Color(0xFFF7E8C9)),
+  (from: Color(0xFFF3EFFF), to: Color(0xFFE4DCFA)),
+  (from: Color(0xFFFFF0E9), to: Color(0xFFF6DDD2)),
+  (from: Color(0xFFEBF7F8), to: Color(0xFFD8ECEE)),
+  (from: Color(0xFFFDF0F8), to: Color(0xFFF2DDEB)),
+];
+
+/// 文字封面墨色（对齐 Web `#1f2329`）。
+const Color kRedbookCoverInk = Color(0xFF1F2329);
 
 /// 小红书卡片封面解析结果。
 class RedbookCoverMeta {
-  /// 提取到的全部图片（photos 优先，markdown 图片补齐，已去重）。
+  /// 提取到的全部图片（photos 优先，正文 markdown/HTML/裸链接补齐，已去重）。
   final List<String> images;
 
-  /// 卡片标题：优先帖子标题，无标题时回退为摘要首句。
+  /// 卡片标题（原样取帖子标题）。
   final String title;
 
-  /// 去除图片/音乐标记后的纯文本摘要（首句）。
+  /// 清洗后的正文摘要（用于卡片标题下方一行）。
   final String excerpt;
 
-  /// 无图封面中央展示的标题/摘要句。
+  /// 无图封面中央展示的短句（本地兜底，AI 概括优先由调用方叠加）。
   final String coverText;
 
   /// 封面宽高比。
@@ -37,8 +60,21 @@ class RedbookCoverMeta {
   });
 
   bool get hasImages => images.isNotEmpty;
+
+  /// 用于 AI 概括的正文（清洗后的完整纯文本）。
+  String get plain => excerpt;
 }
 
+final RegExp _imageUrlRe = RegExp(
+  r'https?://(?:image\.ssemarket\.cn/[^)\s]+|[^)\s]+\.(?:png|jpe?g|webp|gif)(?:\?[^)\s]*)?)',
+  caseSensitive: false,
+);
+final RegExp _mdImageUrlRe =
+    RegExp(r'!?\[[^\]]*\]\((https?://[^)\s]+)\)', caseSensitive: false);
+final RegExp _htmlImgRe = RegExp(
+  r'''<img[^>]+src=["'](https?://[^"']+)["'][^>]*>''',
+  caseSensitive: false,
+);
 final RegExp _mdImageRe =
     RegExp(r'!\[[^\]]*?\]\(\s*([^\s)]+)\s*\)?', dotAll: true);
 final RegExp _musicMarkerRe =
@@ -46,30 +82,89 @@ final RegExp _musicMarkerRe =
 final RegExp _whitespaceRe = RegExp(r'\s+');
 final RegExp _sentenceRe = RegExp(r'^[^。！？!?\n]+[。！？!?]?');
 
-/// 提取帖子图片：优先 `photos`（`|` 分隔），不足 9 张时从正文 markdown 图片补齐。
+/// 提取帖子图片（对齐 Web `extractPostImages`）：
+/// photos 支持 JSON 数组与 `,` `，` `|` 分隔；正文补充 markdown / HTML / 裸图片链接。
 List<String> extractRedbookImages(PostModel post) {
-  final imgs = <String>[];
-  for (final part in post.photos.split('|')) {
-    final url = part.trim();
-    if (url.isNotEmpty && !imgs.contains(url)) imgs.add(url);
-    if (imgs.length >= 9) break;
+  const max = 9;
+  final urls = <String>[];
+  void add(String value) {
+    final url = value.trim();
+    if (url.isEmpty || urls.length >= max || urls.contains(url)) return;
+    // 列表正文会被截断，可能再次提取出完整图片 URL 的前半段；不要渲染成第二张破图。
+    if (urls.any((existing) => existing.startsWith(url))) return;
+    final prefixIndex = urls.indexWhere((existing) => url.startsWith(existing));
+    if (prefixIndex >= 0) {
+      urls[prefixIndex] = url;
+      return;
+    }
+    urls.add(url);
   }
-  if (imgs.length < 9 && post.content.isNotEmpty) {
-    for (final m in _mdImageRe.allMatches(post.content)) {
-      final url = (m.group(1) ?? '').trim().replaceAll(_whitespaceRe, '');
-      if (url.isNotEmpty && !imgs.contains(url)) imgs.add(url);
-      if (imgs.length >= 9) break;
+
+  final photos = post.photos.trim();
+  if (photos.startsWith('[') && photos.endsWith(']')) {
+    try {
+      final parsed = jsonDecode(photos);
+      if (parsed is List) {
+        for (final item in parsed) {
+          if (item is String && item.trim().startsWith('http')) add(item);
+        }
+      }
+    } catch (_) {
+      // 非 JSON 数组时继续按分隔符解析。
     }
   }
-  return imgs;
+  for (final raw in post.photos.split(RegExp(r'[,，|]'))) {
+    if (raw.trim().startsWith('http')) add(raw);
+  }
+
+  final content = post.content;
+  if (content.isNotEmpty) {
+    for (final m in _mdImageUrlRe.allMatches(content)) {
+      final url = m.group(1) ?? '';
+      final check = _imageUrlRe.hasMatch(url);
+      if (check) add(url);
+    }
+    for (final m in _htmlImgRe.allMatches(content)) {
+      final url = m.group(1) ?? '';
+      if (_imageUrlRe.hasMatch(url)) add(url);
+    }
+    for (final m in _imageUrlRe.allMatches(content)) {
+      add(m.group(0) ?? '');
+    }
+  }
+  return urls.take(max).toList();
+}
+
+/// 清理正文里的图片标记与裸图片链接（对齐 Web `stripPostImageMarkup` + 音乐标记）。
+String stripRedbookImageMarkup(String content) {
+  return content
+      .replaceAll(RegExp(r'!\[[^\]]*\]\([^)]*(?:\)|$)'), '')
+      .replaceAll(RegExp(r'!\[[^\]]*$', multiLine: true), '')
+      .replaceAll(_mdImageRe, '')
+      .replaceAll(_musicMarkerRe, '')
+      .replaceAll(RegExp(r'https?://image\.ssemarket\.cn/[^\s<>()]+',
+          caseSensitive: false), '')
+      .trim();
 }
 
 /// 去掉 markdown 图片与音乐标记后的正文纯文本。
 String redbookPlainText(PostModel post) {
-  return post.content
-      .replaceAll(_mdImageRe, '')
-      .replaceAll(_musicMarkerRe, '')
+  return stripRedbookImageMarkup(post.content)
       .replaceAll(RegExp(r'\n{3,}'), '\n\n')
+      .trim();
+}
+
+/// 卡片摘要（对齐 Web 卡片派生逻辑）：去掉链接、HTML 标签、URL 与 markdown 符号。
+String redbookExcerpt(PostModel post) {
+  return stripRedbookImageMarkup(post.content)
+      .replaceAll(RegExp(r'!?\[[^\]]*\]\([^)]*\)'), '')
+      .replaceAll(RegExp(r'\[[^\]]*\]\([^)]*$', multiLine: true), '')
+      .replaceAllMapped(
+          RegExp(r'\[([^\]]+)\]\([^)]*\)'), (m) => m.group(1) ?? '')
+      .replaceAll(RegExp(r'<[^>]+>'), ' ')
+      .replaceAll(RegExp(r'https?://\S+'), '')
+      .replaceAll(RegExp(r'[#>*_`~-]'), ' ')
+      .replaceAll(_whitespaceRe, ' ')
       .trim();
 }
 
@@ -85,129 +180,115 @@ String redbookFirstSentence(String text, {int maxLength = 60}) {
   return sentence;
 }
 
-/// 无图封面的标题/摘要句：优先标题，否则正文首句，再无则回退默认文案。
-String redbookCoverText(PostModel post, [String? plainText]) {
-  final title = post.title.trim();
-  if (title.isNotEmpty) return title;
-  final sentence = redbookFirstSentence(plainText ?? redbookPlainText(post));
-  return sentence.isNotEmpty ? sentence : kRedbookEmptyCoverText;
+/// 纯文字封面的本地兜底短句（对齐 Web `shortPhrase`）：
+/// 取正文第一句里第一个够长的分句，最多 14 个字。
+String redbookShortPhrase(String text) {
+  final parts = text
+      .split(RegExp(r'[。！？!?\n；;]'))
+      .map((p) => p.trim())
+      .where((p) => p.isNotEmpty);
+  final first = parts.isNotEmpty ? parts.first : text;
+  final clauses = first.split(RegExp(r'[，,、：:]')).map((p) => p.trim());
+  String clause = first;
+  for (final c in clauses) {
+    if (c.length >= 4) {
+      clause = c;
+      break;
+    }
+  }
+  return clause.length > 14 ? '${clause.substring(0, 14)}…' : clause;
 }
 
 /// 从帖子解析封面所需信息（图片、标题、摘要、封面文案与宽高比）。
 RedbookCoverMeta redbookCoverMeta(PostModel post) {
   final images = extractRedbookImages(post);
-  final plain = redbookPlainText(post);
-  final excerpt = redbookFirstSentence(plain);
-  final titleText = post.title.trim();
-  final title = titleText.isNotEmpty ? titleText : excerpt;
-  final coverText = titleText.isNotEmpty
-      ? titleText
-      : (excerpt.isNotEmpty ? excerpt : kRedbookEmptyCoverText);
+  final excerpt = redbookExcerpt(post);
+  final title = post.title.trim();
+  final text = excerpt.isNotEmpty ? excerpt : title;
+  final phrase = redbookShortPhrase(text);
   return RedbookCoverMeta(
     images: images,
     title: title,
     excerpt: excerpt,
-    coverText: coverText,
-    coverAspectRatio:
-        images.isNotEmpty ? kRedbookImageCoverAspect : kRedbookTextCoverAspect,
+    coverText: phrase.isNotEmpty ? phrase : kRedbookEmptyCoverText,
+    coverAspectRatio: images.isNotEmpty
+        ? kRedbookImageCoverAspects[redbookCoverSeed(post) %
+            kRedbookImageCoverAspects.length]
+        : kRedbookTextCoverAspect,
   );
 }
 
-/// 按可用宽度计算瀑布流列数：>=1100 四列，>=800 三列，其余两列。
+/// 作者等级徽章文案（对齐 Web `authorLevelOf`）：匿名不展示；满级且自定义称号优先。
+String redbookAuthorLevel(PostModel post) {
+  if (post.isAnonymous) return '';
+  return LevelUtils.getDisplayTitle(post.userScore, post.userTitle);
+}
+
+/// 等级色调：低灰 / 中蓝 / 高橙 / 顶级红（对齐 Web `levelToneHandler`）。
+enum RedbookLevelTone { low, mid, high, top }
+
+RedbookLevelTone redbookLevelTone(int score) {
+  if (score >= 4000) return RedbookLevelTone.top;
+  if (score >= 1000) return RedbookLevelTone.high;
+  if (score >= 300) return RedbookLevelTone.mid;
+  return RedbookLevelTone.low;
+}
+
+/// 按可用宽度计算瀑布流列数（对齐 Web 阈值）：>=1120 四列，>=800 三列，其余两列。
 int redbookColumnCount(double width) {
-  if (width >= 1100) return 4;
+  if (width >= 1120) return 4;
   if (width >= 800) return 3;
   return 2;
 }
 
-/// 估算卡片高度（纯函数，输入列宽与封面元信息），用于瀑布流分列。
-double estimateRedbookCardHeight(
+/// 估算卡片高度权重（对齐 Web `redbookWeight`），用于瀑布流分列。
+double redbookCardWeight(
   RedbookCoverMeta meta, {
-  required double columnWidth,
+  bool hasValidCover = true,
 }) {
-  final width = columnWidth > 0 ? columnWidth : 160.0;
-  final coverHeight = width / meta.coverAspectRatio;
-  const bodyPadding = 10.0;
-  final textWidth = (width - bodyPadding * 2).clamp(40.0, double.infinity);
-  final title = meta.title.trim();
-  final charsPerLine = (textWidth / 14.0).floor().clamp(1, 999).toDouble();
-  final titleLines =
-      (title.length / charsPerLine).ceil().clamp(1, 2).toDouble();
-  final titleHeight = title.isEmpty ? 0.0 : titleLines * 20.0;
-  final titleGap = title.isEmpty ? 0.0 : 8.0;
-  const authorHeight = 24.0;
-  const footerHeight = 18.0;
-  // 封面 + 上下内边距 + 标题（最多两行）+ 作者行 + 底部统计行。
-  return coverHeight +
-      bodyPadding * 2 +
-      titleHeight +
-      titleGap +
-      authorHeight +
-      8.0 +
-      footerHeight;
+  var weight = meta.images.isNotEmpty && hasValidCover ? 4.4 : 3.4;
+  weight += math.min(60, meta.title.length) / 60;
+  if (meta.excerpt.isNotEmpty) {
+    weight += math.min(60, meta.excerpt.length) / 60 * 0.5;
+  }
+  return weight;
 }
 
-/// 瀑布流分列：按顺序把每条内容放入当前估算高度最矮的列（并列取更靠左的列）。
+/// 瀑布流分列：按顺序把每条内容放入当前权重最小的列（并列取更靠左的列）。
 /// 同列内保持原始先后顺序。
 List<List<T>> distributeRedbookColumns<T>(
   List<T> items,
   int columnCount,
-  double Function(T item) heightOf,
+  double Function(T item) weightOf,
 ) {
   final count = columnCount < 1 ? 1 : columnCount;
   final columns = List<List<T>>.generate(count, (_) => <T>[]);
-  final heights = List<double>.filled(count, 0);
+  final weights = List<double>.filled(count, 0);
   for (final item in items) {
     var target = 0;
     for (var i = 1; i < count; i++) {
-      if (heights[i] < heights[target] - 1e-6) target = i;
+      if (weights[i] < weights[target] - 1e-6) target = i;
     }
     columns[target].add(item);
-    heights[target] += heightOf(item);
+    weights[target] += weightOf(item);
   }
   return columns;
 }
 
-String _compactUnit(double value) {
-  final text = value.toStringAsFixed(1);
-  return text.endsWith('.0') ? text.substring(0, text.length - 2) : text;
-}
-
-/// 紧凑数字格式：<1000 原样，<1万 用 k，<1亿 用 万，其余用 亿。
+/// 紧凑数字格式（对齐 Web `compact`）：>=1万 用 w，>=1000 用 k，保留 1 位小数。
 String formatRedbookCount(int count) {
-  if (count <= 0) return '0';
-  if (count < 1000) return '$count';
-  if (count < 10000) return '${_compactUnit(count / 1000)}k';
-  if (count < 100000000) return '${_compactUnit(count / 10000)}万';
-  return '${_compactUnit(count / 100000000)}亿';
+  final value = count <= 0 ? 0 : count;
+  if (value >= 10000) return '${(value / 10000).toStringAsFixed(1)}w';
+  if (value >= 1000) return '${(value / 1000).toStringAsFixed(1)}k';
+  return '$value';
 }
 
-/// 根据帖子 id（无 id 时回退标题+创建时间）计算稳定的封面配色种子。
+/// 帖子 ID 种子（对齐 Web `coverColor`/`coverAspect`：直接取数值 ID）。
 int redbookCoverSeed(PostModel post) {
-  final key = post.id > 0 ? '${post.id}' : '${post.title}|${post.createdAt}';
-  var hash = 0x811c9dc5;
-  for (final unit in key.codeUnits) {
-    hash ^= unit;
-    hash = (hash * 0x01000193) & 0xFFFFFFFF;
-  }
-  return hash & 0x7FFFFFFF;
+  if (post.id > 0) return post.id;
+  return '${post.title}${post.createdAt}'.length;
 }
 
-/// 无图文字封面的纯色卡配色：浅色底 + 同色系深墨字，小清新风格，按种子稳定分配。
-const List<({Color background, Color ink})> _coverPalette =
-    <({Color background, Color ink})>[
-  (background: Color(0xFFCDEFE3), ink: Color(0xFF1E4D3F)), // 薄荷
-  (background: Color(0xFFCFE3F9), ink: Color(0xFF1D3F5C)), // 天空
-  (background: Color(0xFFFBE8B8), ink: Color(0xFF5C4720)), // 奶黄
-  (background: Color(0xFFFBD5DC), ink: Color(0xFF6A2C3A)), // 樱花
-  (background: Color(0xFFE3DAF8), ink: Color(0xFF3F3269)), // 薰衣草
-  (background: Color(0xFFFDD9C4), ink: Color(0xFF6A3A22)), // 蜜桃
-  (background: Color(0xFFE0F0C3), ink: Color(0xFF3F5520)), // 青柠
-  (background: Color(0xFFD9E3EC), ink: Color(0xFF2E3F4E)), // 雾蓝
-  (background: Color(0xFFF4E9D8), ink: Color(0xFF56442F)), // 奶油
-  (background: Color(0xFFCDEDEA), ink: Color(0xFF1C4A46)), // 薄荷青
-];
-
-/// 由配色种子取文字封面的纯色底与文字墨色（确定性）。
-({Color background, Color ink}) redbookCoverTone(int seed) =>
-    _coverPalette[seed % _coverPalette.length];
+/// 由种子取文字封面的渐变底色（确定性）。
+({Color from, Color to}) redbookCoverGradient(int seed) =>
+    kRedbookCoverPalettes[seed % kRedbookCoverPalettes.length];

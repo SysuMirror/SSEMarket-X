@@ -146,6 +146,29 @@ class XiaoQiuService {
     );
   }
 
+  /// 同步短任务（POST /api/v1/agent/task）：返回模型 answer 文本。
+  Future<String> quickTask({
+    required String sessionId,
+    required String task,
+  }) async {
+    try {
+      await _request(
+        'POST',
+        '/api/v1/agent/conversation/bootstrap',
+        body: <String, dynamic>{'session_id': sessionId},
+      );
+    } catch (_) {
+      // 会话已存在等异常不影响发任务。
+    }
+    final data = await _request(
+      'POST',
+      '/api/v1/agent/task',
+      body: <String, dynamic>{'session_id': sessionId, 'task': task},
+    );
+    if (data is Map) return data['answer']?.toString() ?? '';
+    return '';
+  }
+
   /// SSE 流：每条事件返回 `{event, data}`。
   Stream<({String event, Map<String, dynamic> data})> streamTask({
     required String sessionId,

@@ -71,6 +71,8 @@ class PostModel {
   final int viewCount;
   final int userScore;
   final String userIdentity;
+  final String userTitle; // 作者自定义称号（满级展示）
+  final bool isAnonymous; // 是否匿名帖
   final bool isLiked;
   final bool isSaved;
   final double rating;
@@ -102,6 +104,8 @@ class PostModel {
     required this.viewCount,
     required this.userScore,
     required this.userIdentity,
+    this.userTitle = '',
+    this.isAnonymous = false,
     this.isLiked = false,
     this.isSaved = false,
     this.rating = 0.0,
@@ -135,6 +139,8 @@ class PostModel {
       viewCount: viewCount,
       userScore: userScore,
       userIdentity: userIdentity,
+      userTitle: userTitle,
+      isAnonymous: isAnonymous,
       isLiked: isLiked,
       isSaved: isSaved,
       rating: rating,
@@ -169,6 +175,8 @@ class PostModel {
       viewCount: viewCount,
       userScore: userScore,
       userIdentity: userIdentity,
+      userTitle: userTitle,
+      isAnonymous: isAnonymous,
       isLiked: isLiked,
       isSaved: isSaved,
       rating: rating,
@@ -204,6 +212,8 @@ class PostModel {
       viewCount: viewCount,
       userScore: userScore,
       userIdentity: userIdentity,
+      userTitle: userTitle,
+      isAnonymous: isAnonymous,
       isLiked: isLiked,
       isSaved: isSaved,
       rating: rating,
@@ -266,6 +276,8 @@ class PostModel {
       'Browse': viewCount,
       'UserScore': userScore,
       'UserIdentity': userIdentity,
+      'UserTitle': userTitle,
+      'IsAnonymous': isAnonymous,
       'IsLiked': isLiked,
       'IsSaved': isSaved,
       'Rating': rating,
@@ -373,6 +385,8 @@ class PostModel {
       viewCount: _readInt(['Browse', 'browse', 'ViewNum', 'viewNum']),
       userScore: _readInt(['UserScore', 'userScore', 'Score']),
       userIdentity: _readString(['UserIdentity', 'userIdentity', 'Identity']),
+      userTitle: _readString(['UserTitle', 'userTitle']),
+      isAnonymous: _readBool(['IsAnonymous', 'isAnonymous']),
       isLiked: _readBool(['IsLiked', 'isLiked']),
       isSaved: _readBool(['IsSaved', 'isSaved']),
       rating:
