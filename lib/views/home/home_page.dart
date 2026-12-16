@@ -7,8 +7,11 @@ import 'package:sse_market_x/core/models/post_model.dart';
 import 'package:sse_market_x/core/models/user_model.dart';
 import 'package:sse_market_x/core/services/storage_service.dart';
 import 'package:sse_market_x/core/services/browse_history_service.dart';
+import 'package:sse_market_x/core/skins/skin_service.dart';
+import 'package:sse_market_x/core/theme/theme_spec.dart';
 import 'package:sse_market_x/views/post/create_post_page.dart';
 import 'package:sse_market_x/views/post/post_detail_page.dart';
+import 'package:sse_market_x/views/home/redbook/redbook_home_view.dart';
 import 'package:sse_market_x/views/home/search_page.dart';
 import 'package:sse_market_x/views/home/teacher_page.dart';
 import 'package:sse_market_x/shared/components/layout/home_header.dart';
@@ -518,13 +521,22 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    // 依赖 SkinScope 继承通知器：在设置页切换首页风格/主题后自动重建。
+    final skin = context.dependOnInheritedWidgetOfExactType<SkinScope>()?.notifier ??
+        SkinService();
+    final isRedbook = skin.homeStyle == HomeStyle.redbook;
     return MiniProgramPullDownHost(
       topOffset: 0,
       onOpenChanged: widget.onPanelOpenChanged,
       panelBuilder: (context, close) => MiniProgramPanel(onClose: close),
       // 头部 + 标签栏 + 列表作为一个整体：下拉时一起下移，
       // 小程序面板在下面像抽屉一样被拉开，展开后占满整屏。
-      child: Column(
+      child: isRedbook
+          ? RedbookHomeView(
+              apiService: widget.apiService,
+              onPostTap: LayoutConfig.of(context)?.onPostTap ?? widget.onPostTap,
+            )
+          : Column(
         children: [
           _buildHeader(context),
           Expanded(

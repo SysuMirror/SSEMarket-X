@@ -139,10 +139,10 @@ class _PostCardState extends State<PostCard> {
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: cardColor,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(context.cardRadius),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(context.cardRadius),
         onTap: widget.onTap,
         child: Padding(
           padding: widget.isDense

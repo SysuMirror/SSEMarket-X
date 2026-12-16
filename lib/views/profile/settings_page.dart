@@ -21,7 +21,7 @@ import 'package:sse_market_x/shared/theme/app_colors.dart';
 import 'package:sse_market_x/views/auth/login_page.dart';
 import 'package:sse_market_x/views/auth/reset_password_page.dart';
 import 'package:sse_market_x/views/profile/about_page.dart';
-import 'package:sse_market_x/views/profile/skin_library_page.dart';
+import 'package:sse_market_x/views/theme/theme_manage_page.dart';
 import 'package:sse_market_x/views/profile/user_profile_page.dart';
 import 'package:sse_market_x/views/profile/cache_management_page.dart';
 import 'package:sse_market_x/shared/components/layout/layout_config.dart';
@@ -764,12 +764,12 @@ class _SettingsPageState extends State<SettingsPage> {
                         Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (_) =>
-                                SkinLibraryPage(apiService: widget.apiService),
+                                ThemeManagePage(apiService: widget.apiService),
                           ),
                         );
                       },
                       icon: const Icon(Icons.palette_outlined, size: 16),
-                      label: const Text('我的皮肤库',
+                      label: const Text('主题管理',
                           style: TextStyle(fontSize: 12)),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size(0, 34),
