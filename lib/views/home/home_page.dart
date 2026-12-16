@@ -19,11 +19,10 @@ import 'package:sse_market_x/shared/components/layout/layout_config.dart';
 import 'package:sse_market_x/shared/components/loading/loading_indicator.dart';
 import 'package:sse_market_x/shared/components/loading/skeleton_loader.dart';
 import 'package:sse_market_x/shared/components/cards/post_card.dart';
+import 'package:sse_market_x/shared/components/utils/snackbar_helper.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
 import 'package:sse_market_x/views/profile/user_profile_page.dart';
 import 'package:sse_market_x/views/todo/score_page.dart';
-import 'package:sse_market_x/views/miniprogram/mini_program_pull_down.dart';
-import 'package:sse_market_x/views/miniprogram/mini_program_drawer.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({
@@ -33,10 +32,9 @@ class HomePage extends StatefulWidget {
     this.showHeaderAddButton = true,
     this.onPostTap,
     this.onAvatarTap,
-    this.onMiniProgramsPullDown,
+    this.onMiniProgramsTap,
     this.onXiaoQiuTap,
     this.onMessagesTap,
-    this.onPanelOpenChanged,
   });
 
   final ApiService apiService;
@@ -45,17 +43,14 @@ class HomePage extends StatefulWidget {
   final Function(int postId)? onPostTap;
   final VoidCallback? onAvatarTap;
 
-  /// 首页下拉手势触发：打开微信式小程序面板。
-  final VoidCallback? onMiniProgramsPullDown;
+  /// 桌面端头部的小程序入口。
+  final VoidCallback? onMiniProgramsTap;
 
   /// 主站功能「小秋」入口。
   final VoidCallback? onXiaoQiuTap;
 
   /// 顶部通讯录（消息列表）入口。
   final VoidCallback? onMessagesTap;
-
-  /// 小程序下拉面板展开/收起（用于移动端隐藏底部导航，让面板占满整屏）。
-  final ValueChanged<bool>? onPanelOpenChanged;
 
   @override
   State<HomePage> createState() => HomePageState();
@@ -131,8 +126,9 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
   int _currentPartitionIndex = 0;
   String _searchText = '';
 
-  // 主页排序与只看精华（对齐 web HomeView）
-  String _homeOrderBy = 'time_desc';
+  // 主页内容模式：time=时间降序（默认）、hot=热度、recommend=推荐
+  String _homeFeedMode = 'time';
+  bool _homeModeSwitching = false;
   bool _featuredOnly = false;
 
   UserModel _user = UserModel.empty();
@@ -236,9 +232,9 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (state == null || !state.hasLoadedOnce || state.isLoading) return;
     // 推荐流每次请求都会轮换内容，不再做新帖轮询/提示。
     if (state.feedMode == 'recommend') return;
-    // 非默认排序 / 只看精华不走新帖轮询，避免打乱当前排序视图。
+    // 非默认模式 / 只看精华不走新帖轮询，避免打乱当前视图。
     if (displayPartition == '主页' &&
-        (_featuredOnly || _homeOrderBy != 'time_desc')) {
+        (_featuredOnly || _homeFeedMode != 'time')) {
       return;
     }
 
@@ -252,7 +248,7 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
         searchinfo: _searchText,
         userTelephone: _user.phone,
         tag: '',
-        orderBy: displayPartition == '主页' ? _homeOrderBy : '',
+        orderBy: displayPartition == '主页' ? _orderByForHomeMode(_homeFeedMode) : '',
       );
       final feed = await widget.apiService.getPostsFeed(params);
       final list = feed.posts;
@@ -435,12 +431,21 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
         searchinfo: _searchText,
         userTelephone: _user.phone,
         tag: '',
-        orderBy: isHomePartition ? _homeOrderBy : '',
+        orderBy: isHomePartition ? _orderByForHomeMode(_homeFeedMode) : '',
       );
 
       final feed = await widget.apiService.getPostsFeed(params);
       final list = feed.posts;
       final isRecommend = feed.isRecommend;
+
+      // 首次加载或外部设置变更后，按后端实际推流模式同步当前选择。
+      if (isHomePartition && refresh && !_featuredOnly && mounted) {
+        if (_homeFeedMode == 'time' && isRecommend) {
+          setState(() => _homeFeedMode = 'recommend');
+        } else if (_homeFeedMode == 'recommend' && !isRecommend) {
+          setState(() => _homeFeedMode = 'time');
+        }
+      }
 
       // 静默刷新：比较新旧数据，计算新帖子数量
       int newCount = 0;
@@ -484,7 +489,7 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
           refresh &&
           apiPartition == '主页' &&
           !_featuredOnly &&
-          _homeOrderBy == 'time_desc') {
+          _homeFeedMode == 'time') {
         _saveCachedPosts(finalPosts, apiPartition);
       }
     } finally {
@@ -547,60 +552,53 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final skin = context.dependOnInheritedWidgetOfExactType<SkinScope>()?.notifier ??
         SkinService();
     final isRedbook = skin.homeStyle == HomeStyle.redbook;
-    return MiniProgramPullDownHost(
-      topOffset: 0,
-      onOpenChanged: widget.onPanelOpenChanged,
-      panelBuilder: (context, close) => MiniProgramPanel(onClose: close),
-      // 头部 + 标签栏 + 列表作为一个整体：下拉时一起下移，
-      // 小程序面板在下面像抽屉一样被拉开，展开后占满整屏。
-      // 两种首页风格共用同一套头部（头像/在线人数/通讯录/日夜间切换/搜索/发帖/分区标签），
-      // 仅下方内容区不同：极简为 PageView 分区列表，小红书为瀑布流卡片。
-      child: Column(
-        children: [
-          _buildHeader(context),
-          Expanded(
-            child: isRedbook
-                ? _buildRedbookBody(context)
-                : PageView.builder(
-                    controller: _pageController,
-                    onPageChanged: _onPageChanged,
-                    itemCount: _displayPartitions.length,
-                    itemBuilder: (context, index) {
-                      final partition = _displayPartitions[index];
+    // 两种首页风格共用同一套头部（头像/在线人数/通讯录/日夜间切换/搜索/发帖/分区标签），
+    // 仅下方内容区不同：极简为 PageView 分区列表，小红书为瀑布流卡片。
+    return Column(
+      children: [
+        _buildHeader(context),
+        Expanded(
+          child: isRedbook
+              ? _buildRedbookBody(context)
+              : PageView.builder(
+                  controller: _pageController,
+                  onPageChanged: _onPageChanged,
+                  itemCount: _displayPartitions.length,
+                  itemBuilder: (context, index) {
+                    final partition = _displayPartitions[index];
 
-                      // 打分分区：嵌入打分列表（新版 /auth/rating/*）
-                      if (partition == '打分') {
-                        final layoutConfig = LayoutConfig.of(context);
-                        return ScorePage(
-                          apiService: widget.apiService,
-                          embedded: true,
-                          embeddedTopPadding: 0,
-                          onPostTap: layoutConfig?.onPostTap,
-                        );
-                      }
+                    // 打分分区：嵌入打分列表（新版 /auth/rating/*）
+                    if (partition == '打分') {
+                      final layoutConfig = LayoutConfig.of(context);
+                      return ScorePage(
+                        apiService: widget.apiService,
+                        embedded: true,
+                        embeddedTopPadding: 0,
+                        onPostTap: layoutConfig?.onPostTap,
+                      );
+                    }
 
-                      // 教师分区使用独立页面
-                      if (partition == '教师') {
-                        final layoutConfig = LayoutConfig.of(context);
-                        final onPostTap =
-                            layoutConfig?.onPostTap ?? widget.onPostTap;
-                        return TeacherPage(
-                          apiService: widget.apiService,
-                          onPostTap: onPostTap,
-                          contentPadding: EdgeInsets.zero,
-                        );
-                      }
+                    // 教师分区使用独立页面
+                    if (partition == '教师') {
+                      final layoutConfig = LayoutConfig.of(context);
+                      final onPostTap =
+                          layoutConfig?.onPostTap ?? widget.onPostTap;
+                      return TeacherPage(
+                        apiService: widget.apiService,
+                        onPostTap: onPostTap,
+                        contentPadding: EdgeInsets.zero,
+                      );
+                    }
 
-                      final apiPartition =
-                          _displayToApiPartition[partition] ?? partition;
-                      final state =
-                          _partitionStates[apiPartition] ?? _PartitionState();
-                      return _buildPostList(state, partition, 0);
-                    },
-                  ),
-          ),
-        ],
-      ),
+                    final apiPartition =
+                        _displayToApiPartition[partition] ?? partition;
+                    final state =
+                        _partitionStates[apiPartition] ?? _PartitionState();
+                    return _buildPostList(state, partition, 0);
+                  },
+                ),
+        ),
+      ],
     );
   }
 
@@ -655,20 +653,18 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
       );
     }
 
-    // 「为你推荐」徽标：仅主页默认流在推荐生效时显示。
-    final showRecommendBadge =
-        partition == '主页' && state.feedMode == 'recommend' && !_featuredOnly;
-    // 主页排序 / 只看精华工具条（推荐流生效时隐藏，对齐 web HomeView）。
-    final showHomeToolbar = partition == '主页' &&
-        (state.feedMode != 'recommend' || _featuredOnly);
-    final leadingCount =
-        (showRecommendBadge ? 1 : 0) + (showHomeToolbar ? 1 : 0);
+    // 主页始终显示模式选择条（时间降序 / 热度 / 推荐）。
+    final showHomeToolbar = partition == '主页';
+    final leadingCount = showHomeToolbar ? 1 : 0;
 
     return Container(
       color: context.backgroundColor, // Use consistent background color
       child: Stack(
         children: [
-          ListView.builder(
+          RefreshIndicator(
+            color: context.accentColor,
+            onRefresh: () => _fetchPosts(refresh: true),
+            child: ListView.builder(
             controller: _scrollControllers[apiPartition],
             padding: EdgeInsets.only(
                 top: topPadding + 8, bottom: bottomPadding + 16),
@@ -678,9 +674,6 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
               var headerIndex = 0;
               if (showHomeToolbar && index == headerIndex++) {
                 return _buildHomeToolbar();
-              }
-              if (showRecommendBadge && index == headerIndex++) {
-                return _buildRecommendBadge();
               }
               final postIndex = index - leadingCount;
               // 检查是否需要加载更多
@@ -787,6 +780,7 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 },
               );
             },
+            ),
           ),
           // 下拉刷新时顶部显示 Loading
           if (state.isRefreshing && state.posts.isNotEmpty)
@@ -809,31 +803,58 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
-  String _sortFieldOf(String orderBy) {
-    final parts = orderBy.split('_');
-    return parts.isNotEmpty && parts.first.isNotEmpty ? parts.first : 'time';
+  String _orderByForHomeMode(String mode) {
+    switch (mode) {
+      case 'hot':
+        return 'like_desc';
+      case 'recommend':
+      case 'time':
+      default:
+        return 'time_desc';
+    }
   }
 
-  bool _sortDescOf(String orderBy) => !orderBy.endsWith('_asc');
-
-  String _orderByFor(String field, bool desc) =>
-      '${field}_${desc ? 'desc' : 'asc'}';
-
-  void _onSortTap(String field) {
+  Future<void> _selectHomeFeedMode(String mode) async {
     if (_currentDisplayPartition != '主页') return;
-    final sameField = _sortFieldOf(_homeOrderBy) == field;
-    final desc = sameField ? !_sortDescOf(_homeOrderBy) : true;
-    setState(() {
-      _homeOrderBy = _orderByFor(field, desc);
-    });
-    _reloadHomeList();
+    if (mode == _homeFeedMode || _homeModeSwitching) return;
+    _homeModeSwitching = true;
+    try {
+      if (mode == 'recommend') {
+        final next = await widget.apiService.setRecommendationMode('on');
+        if (!mounted) return;
+        if (next == null) {
+          SnackBarHelper.show(context, '切换推荐流失败，请稍后重试');
+          return;
+        }
+        if (!next.isRecommend) {
+          SnackBarHelper.show(context, next.hint);
+          return;
+        }
+      } else if (_homeFeedMode == 'recommend') {
+        final next = await widget.apiService.setRecommendationMode('off');
+        if (!mounted) return;
+        if (next == null) {
+          SnackBarHelper.show(context, '切换排序失败，请稍后重试');
+          return;
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _homeFeedMode = mode;
+        if (mode == 'recommend') _featuredOnly = false;
+      });
+      await _reloadHomeList();
+    } finally {
+      _homeModeSwitching = false;
+    }
   }
 
   void _onToggleFeatured() {
-    if (_currentDisplayPartition != '主页') return;
+    if (_currentDisplayPartition != '主页' || _homeFeedMode == 'recommend') {
+      return;
+    }
     setState(() {
       _featuredOnly = !_featuredOnly;
-      _homeOrderBy = 'time_desc';
     });
     _reloadHomeList();
   }
@@ -847,15 +868,12 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
     await _fetchPosts(refresh: true);
   }
 
-  /// 主页排序工具条 + 「只看精华」（对齐 web HomeView）。
+  /// 主页模式选择条：时间降序（默认）/ 热度 / 推荐，外加「只看精华」。
   Widget _buildHomeToolbar() {
-    final activeField = _sortFieldOf(_homeOrderBy);
-    final desc = _sortDescOf(_homeOrderBy);
-    final sorts = <({String field, String label, IconData icon})>[
-      (field: 'time', label: '时间', icon: Icons.schedule),
-      (field: 'like', label: '点赞', icon: Icons.favorite_border),
-      (field: 'comment', label: '回复', icon: Icons.mode_comment_outlined),
-      (field: 'browse', label: '浏览', icon: Icons.visibility_outlined),
+    final modes = <({String mode, String label, IconData icon})>[
+      (mode: 'time', label: '时间降序', icon: Icons.schedule),
+      (mode: 'hot', label: '热度', icon: Icons.local_fire_department_outlined),
+      (mode: 'recommend', label: '推荐', icon: Icons.auto_awesome),
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
@@ -863,28 +881,26 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            for (final s in sorts) ...[
-              _buildSortChip(
-                label: s.label,
-                icon: s.icon,
-                active: activeField == s.field,
-                desc: desc,
-                onTap: () => _onSortTap(s.field),
+            for (final m in modes) ...[
+              _buildModeChip(
+                label: m.label,
+                icon: m.icon,
+                active: _homeFeedMode == m.mode,
+                onTap: () => _selectHomeFeedMode(m.mode),
               ),
               const SizedBox(width: 6),
             ],
-            _buildFeaturedChip(),
+            if (_homeFeedMode != 'recommend') _buildFeaturedChip(),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildSortChip({
+  Widget _buildModeChip({
     required String label,
     required IconData icon,
     required bool active,
-    required bool desc,
     required VoidCallback onTap,
   }) {
     final color = active ? context.accentColor : context.textSecondaryColor;
@@ -911,11 +927,6 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 color: color,
               ),
             ),
-            if (active) ...[
-              const SizedBox(width: 2),
-              Icon(desc ? Icons.arrow_downward : Icons.arrow_upward,
-                  size: 12, color: color),
-            ],
           ],
         ),
       ),
@@ -950,45 +961,6 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  /// 「为你推荐」徽标（对齐 web HomeView `home-page__rec-badge`）。
-  Widget _buildRecommendBadge() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Tooltip(
-          message: '按你的浏览、点赞、评论等兴趣信号排序，可在设置中关闭',
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: context.accentColor.withOpacity(0.08),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.auto_awesome,
-                  size: 13,
-                  color: context.accentColor,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  '为你推荐',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: context.accentColor,
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );
@@ -1120,11 +1092,11 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
           );
         },
-        // 移动端靠自动刷新/下拉手势，不再占用头部空间放刷新按钮。
+        // 移动端靠自动刷新/下拉刷新，不再占用头部空间放刷新按钮。
         onRefreshTap:
             showAvatar ? null : _refreshCurrentView,
-        // 桌面端（Windows / Linux / 平板多栏）没有触摸下拉，补一个显式入口。
-        onMiniProgramsTap: !showAvatar ? widget.onMiniProgramsPullDown : null,
+        // 桌面端（Windows / Linux / 平板多栏）保留显式小程序入口。
+        onMiniProgramsTap: !showAvatar ? widget.onMiniProgramsTap : null,
         onXiaoQiuTap: widget.onXiaoQiuTap,
         onMessagesTap: widget.onMessagesTap,
         onAddPostTap: () async {

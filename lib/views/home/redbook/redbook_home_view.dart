@@ -3,6 +3,7 @@ import 'package:sse_market_x/core/api/api_service.dart';
 import 'package:sse_market_x/core/models/post_model.dart';
 import 'package:sse_market_x/core/services/browse_history_service.dart';
 import 'package:sse_market_x/core/services/storage_service.dart';
+import 'package:sse_market_x/shared/components/utils/snackbar_helper.dart';
 import 'package:sse_market_x/shared/theme/app_colors.dart';
 import 'package:sse_market_x/views/home/redbook/redbook_cover_summary.dart';
 import 'package:sse_market_x/views/home/redbook/redbook_post_card.dart';
@@ -11,16 +12,22 @@ import 'package:sse_market_x/views/post/post_detail_page.dart';
 import 'package:sse_market_x/views/profile/user_profile_page.dart';
 
 /// 小红书风格首页信息流的数据页签。
-/// 与极简首页的请求参数保持一致：最新走当前分区时间流，热门按点赞排序，精华走「精华帖」分区。
+/// 主页可选：时间降序（默认）、热度（按点赞排序）、推荐、精华。
 class _RedbookTab {
-  const _RedbookTab(this.label, this.partition, this.orderBy);
+  const _RedbookTab(this.label, this.partition, this.orderBy,
+      {this.mode = 'time'});
 
   final String label;
   final String partition;
   final String orderBy;
 
-  static const latest = _RedbookTab('最新', '主页', 'time_desc');
-  static const hot = _RedbookTab('热门', '主页', 'like_desc');
+  /// time / hot / recommend
+  final String mode;
+
+  static const latest = _RedbookTab('时间降序', '主页', 'time_desc', mode: 'time');
+  static const hot = _RedbookTab('热度', '主页', 'like_desc', mode: 'hot');
+  static const recommend =
+      _RedbookTab('推荐', '主页', 'time_desc', mode: 'recommend');
   static const featured = _RedbookTab('精华', '精华帖', 'time_desc');
 }
 
@@ -61,12 +68,18 @@ class _RedbookHomeViewState extends State<RedbookHomeView> {
   String? _error;
   String? _loadMoreError;
   int _requestId = 0;
+  bool _switchingMode = false;
 
   @override
   void initState() {
     super.initState();
     _tabs = widget.partition == '主页'
-        ? const [_RedbookTab.latest, _RedbookTab.hot, _RedbookTab.featured]
+        ? const [
+            _RedbookTab.latest,
+            _RedbookTab.hot,
+            _RedbookTab.recommend,
+            _RedbookTab.featured,
+          ]
         : <_RedbookTab>[
             _RedbookTab('最新', widget.partition, 'time_desc'),
             _RedbookTab('热门', widget.partition, 'like_desc'),
@@ -109,20 +122,52 @@ class _RedbookHomeViewState extends State<RedbookHomeView> {
     }
   }
 
-  void _onTabTap(_RedbookTab tab) {
-    if (tab == _tab) return;
-    if (_scrollController.hasClients) _scrollController.jumpTo(0);
-    setState(() {
-      _tab = tab;
-      _pinned = <PostModel>[];
-      _posts = <PostModel>[];
-      _offset = 0;
-      _hasMore = false;
-      _hasLoadedOnce = false;
-      _error = null;
-      _loadMoreError = null;
-    });
-    _load(refresh: true);
+  _RedbookTab? get _recommendTab {
+    for (final tab in _tabs) {
+      if (tab.mode == 'recommend') return tab;
+    }
+    return null;
+  }
+
+  Future<void> _onTabTap(_RedbookTab tab) async {
+    if (tab == _tab || _switchingMode) return;
+    _switchingMode = true;
+    try {
+      if (tab.mode == 'recommend') {
+        final next = await widget.apiService.setRecommendationMode('on');
+        if (!mounted) return;
+        if (next == null) {
+          SnackBarHelper.show(context, '切换推荐流失败，请稍后重试');
+          return;
+        }
+        if (!next.isRecommend) {
+          SnackBarHelper.show(context, next.hint);
+          return;
+        }
+      } else if (_tab.mode == 'recommend') {
+        final next = await widget.apiService.setRecommendationMode('off');
+        if (!mounted) return;
+        if (next == null) {
+          SnackBarHelper.show(context, '切换排序失败，请稍后重试');
+          return;
+        }
+      }
+      if (!mounted) return;
+      if (_scrollController.hasClients) _scrollController.jumpTo(0);
+      setState(() {
+        _tab = tab;
+        _pinned = <PostModel>[];
+        _posts = <PostModel>[];
+        _offset = 0;
+        _hasMore = false;
+        _hasLoadedOnce = false;
+        _error = null;
+        _loadMoreError = null;
+      });
+      _load(refresh: true);
+    } finally {
+      _switchingMode = false;
+    }
   }
 
   void _requestCoverSummaries() {
@@ -169,6 +214,20 @@ class _RedbookHomeViewState extends State<RedbookHomeView> {
               : List<PostModel>.of(feed.pinned);
           _posts = List<PostModel>.of(feed.posts);
           _offset = 0;
+          // 后端按用户全局推荐设置实际返回的流模式反推当前页签：
+          // 初始默认在「时间降序」时若全局推荐开启，自动切到「推荐」；
+          // 外部关闭推荐后刷新时回到「时间降序」。
+          if (widget.partition == '主页') {
+            if (requestTab.mode == 'time' && feed.isRecommend) {
+              final rec = _recommendTab;
+              if (rec != null) _tab = rec;
+            } else if (requestTab.mode == 'recommend' && !feed.isRecommend) {
+              _tab = _tabs.firstWhere(
+                (t) => t.mode == 'time',
+                orElse: () => _tabs.first,
+              );
+            }
+          }
         } else {
           _posts = <PostModel>[..._posts, ...feed.posts];
         }

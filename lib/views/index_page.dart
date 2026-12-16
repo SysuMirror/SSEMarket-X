@@ -72,7 +72,6 @@ class _DetailNavigatorObserver extends NavigatorObserver {
 class _IndexPageState extends State<IndexPage>
     with WidgetsBindingObserver, TickerProviderStateMixin {
   int _currentIndex = 0;
-  bool _mpPanelOpen = false;
   // 移动端 5 个 tab 中仅按需构建访问过的页面，避免冷启动同时初始化
   // 闲置/消息/我的（各自会发多组网络请求）。访问过后保留状态。
   final Set<int> _visitedMobileTabs = <int>{0};
@@ -497,9 +496,7 @@ class _IndexPageState extends State<IndexPage>
           ),
         ),
       ),
-      bottomNavigationBar: _mpPanelOpen
-          ? null
-          : ValueListenableBuilder<bool>(
+      bottomNavigationBar: ValueListenableBuilder<bool>(
               valueListenable: BlurEffectService().enabledNotifier,
               builder: (context, isBlurEnabled, child) {
                 final navContent = Container(
@@ -1060,13 +1057,8 @@ class _IndexPageState extends State<IndexPage>
               _handleMobileTabTap(3);
             }
           },
-          // 微信式下拉：打开小程序面板（目录/票据来自小程序开放平台）。
-          onMiniProgramsPullDown: () => showMiniProgramDrawer(context),
-          onPanelOpenChanged: (open) {
-            if (!isDesktop && mounted && _mpPanelOpen != open) {
-              setState(() => _mpPanelOpen = open);
-            }
-          },
+          // 桌面端头部小程序入口（目录/票据来自小程序开放平台）。
+          onMiniProgramsTap: () => showMiniProgramDrawer(context),
           onAvatarTap: () {
             if (!isDesktop) {
               // 在移动端：头像点击等同于点击底部导航栏的“我的”tab
