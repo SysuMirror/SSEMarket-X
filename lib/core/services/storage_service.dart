@@ -24,7 +24,8 @@ class StorageService {
   static const String _keyUserInfo = 'user_info';
   static const String _keyLoginStatus = 'login_status'; // remember me
 
-  static const int _thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+  // 后端给 App 签发的 refresh token 有效期为 90 天。
+  static const int _refreshTokenTtlMs = 90 * 24 * 60 * 60 * 1000;
 
   final ValueNotifier<UserModel?> userNotifier =
       ValueNotifier<UserModel?>(null);
@@ -84,7 +85,8 @@ class StorageService {
     _isLoggedIn = true;
     _rememberMe = rememberMe;
     if (refreshToken != null && refreshToken.isNotEmpty) {
-      final expiry = DateTime.now().millisecondsSinceEpoch + _thirtyDaysMs;
+      final expiry =
+          DateTime.now().millisecondsSinceEpoch + _refreshTokenTtlMs;
       _refreshToken = refreshToken;
       _refreshTokenExpiry = expiry;
       await _prefs.setString(_keyRefreshToken, refreshToken);
@@ -96,6 +98,21 @@ class StorageService {
     await _prefs.setString(_keyToken, token);
     await _prefs.setString(_keyUserInfo, jsonEncode(user.toJson()));
     await _prefs.setString(_keyLoginStatus, rememberMe.toString());
+  }
+
+  /// 自动续期成功后就地替换 token 对（不改变登录态、不触发路由跳转）。
+  Future<void> updateTokens(String token, {String? refreshToken}) async {
+    if (token.isEmpty) return;
+    _token = token;
+    await _prefs.setString(_keyToken, token);
+    if (refreshToken != null && refreshToken.isNotEmpty) {
+      final expiry =
+          DateTime.now().millisecondsSinceEpoch + _refreshTokenTtlMs;
+      _refreshToken = refreshToken;
+      _refreshTokenExpiry = expiry;
+      await _prefs.setString(_keyRefreshToken, refreshToken);
+      await _prefs.setInt(_keyRefreshTokenExpiry, expiry);
+    }
   }
 
   Future<void> logout() async {
