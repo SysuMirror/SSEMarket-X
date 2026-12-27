@@ -25,6 +25,7 @@ import 'package:sse_market_x/core/skins/skin_models.dart';
 import 'package:sse_market_x/core/theme/theme_spec.dart';
 
 import 'password_encoding.dart';
+import 'auth_http_client.dart';
 
 /// 帖子列表请求参数
 class GetPostsParams {
@@ -79,8 +80,9 @@ class LoginResult {
 class ApiService {
   static const String _baseUrl = 'https://ssemarket.cn/api';
 
-  /// 复用同一个 HTTP Client，保留连接池（keep-alive），避免每次请求重新握手。
-  static final http.Client _client = http.Client();
+  /// 复用同一个 HTTP Client，保留连接池（keep-alive），避免每次请求重新握手；
+  /// AuthHttpClient 负责 401 时自动 refresh token 并重放请求。
+  static final http.Client _client = AuthHttpClient();
 
   /// web 站点根地址（工作台小程序容器使用）。
   static const String webBaseUrl = 'https://ssemarket.cn';

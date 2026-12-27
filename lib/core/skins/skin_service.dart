@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:sse_market_x/core/api/auth_http_client.dart';
 import 'package:sse_market_x/core/skins/skin_models.dart';
 import 'package:sse_market_x/core/services/storage_service.dart';
 import 'package:sse_market_x/core/theme/theme_spec.dart';
@@ -198,7 +198,7 @@ class SkinService extends ChangeNotifier {
     notifyListeners();
     try {
       final token = StorageService().token;
-      final response = await http.get(
+      final response = await sharedAuthClient.get(
         Uri.parse('$_baseUrl/auth/theme/state'),
         headers: <String, String>{
           'Content-Type': 'application/json',
@@ -283,7 +283,7 @@ class SkinService extends ChangeNotifier {
     _saving = true;
     notifyListeners();
     try {
-      final response = await http.post(
+      final response = await sharedAuthClient.post(
         Uri.parse('$_baseUrl/auth/theme/settings'),
         headers: <String, String>{
           'Content-Type': 'application/json',

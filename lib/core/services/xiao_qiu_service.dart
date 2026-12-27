@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'package:sse_market_x/core/api/auth_http_client.dart';
 import 'package:sse_market_x/core/services/storage_service.dart';
 
 /// 小秋（OpsAgent）原生对话服务。
@@ -33,7 +34,9 @@ class XiaoQiuService {
     final request = http.Request(method, Uri.parse('$_base$path'))
       ..headers.addAll(_headers);
     if (body != null) request.body = jsonEncode(body);
-    final streamed = await request.send().timeout(const Duration(seconds: 20));
+    final streamed = await sharedAuthClient
+        .send(request)
+        .timeout(const Duration(seconds: 20));
     final response = await http.Response.fromStream(streamed);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception('小秋服务请求失败（${response.statusCode}）');
@@ -187,7 +190,7 @@ class XiaoQiuService {
         'task': task,
       });
 
-    final response = await request.send();
+    final response = await sharedAuthClient.send(request);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final text = await response.stream.bytesToString();
       throw Exception(text.isEmpty ? '小秋服务异常' : text);
